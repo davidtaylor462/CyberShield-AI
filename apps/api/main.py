@@ -11,13 +11,14 @@ from agents.common.fake_client import FakeModelClient
 from agents.common.tools import McpToolClient
 from apps.api.auth import require_token
 from apps.api.errors import install_handlers
-from apps.api.limits import BodyLimit, RateLimiter
+from apps.api.limits import DECISIONS_PER_MINUTE, BodyLimit, RateLimiter
 from apps.api.redaction import install_redaction
-from apps.api.routes import alerts, health, investigations, scenarios
+from apps.api.routes import alerts, approvals, health, investigations, scenarios
 from apps.api.settings import Settings
 from database.session import make_engine
 from orchestration.checkpoints import checkpointer
 from orchestration.graph import Deps, build_graph
+from orchestration.response import DatabaseActionStore
 from orchestration.runner import Runner, recorder
 
 
@@ -39,9 +40,13 @@ def create_app(
         try:
             async with (
                 checkpointer(settings.database_url) as saver,
-                McpToolClient(settings.tools_database_url) as tools,
+                McpToolClient(
+                    settings.tools_database_url, settings.responder_database_url
+                ) as tools,
             ):
-                graph = build_graph(Deps(model_client, tools, recorder(engine)), saver)
+                graph = build_graph(
+                    Deps(model_client, tools, recorder(engine), DatabaseActionStore(engine)), saver
+                )
                 app.state.tools = tools
                 app.state.runner = Runner(engine, graph)
                 await app.state.runner.resume_unfinished()
@@ -55,12 +60,14 @@ def create_app(
     app = FastAPI(title="CyberShield AI", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.limiter = RateLimiter()
+    app.state.decision_limiter = RateLimiter(DECISIONS_PER_MINUTE)
     app.add_middleware(BodyLimit)
     install_handlers(app)
 
     protected = APIRouter(dependencies=[Depends(require_token)])
     protected.include_router(investigations.router)
     protected.include_router(alerts.router)
+    protected.include_router(approvals.router)
     if settings.demo_mode:
         protected.include_router(scenarios.router)
     app.include_router(health.router, prefix="/api")

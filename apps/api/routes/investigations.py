@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.limits import limit_posts
+from apps.api.routes.approvals import public_action
 from database import repository
 
 router = APIRouter()
@@ -52,7 +53,8 @@ async def get_investigation(investigation_id: uuid.UUID, request: Request) -> di
         if row is None:
             raise HTTPException(404, "unknown investigation")
         agents = await repository.agent_summaries(session, investigation_id)
-    return _public(row) | {"agents": agents}
+        actions = await repository.list_actions(session, investigation_id)
+    return _public(row) | {"agents": agents, "actions": [public_action(a) for a in actions]}
 
 
 @router.get("/investigations/{investigation_id}/report")
@@ -61,10 +63,10 @@ async def get_report(investigation_id: uuid.UUID, request: Request) -> dict[str,
         row = await repository.get_investigation(session, investigation_id)
         if row is None:
             raise HTTPException(404, "unknown investigation")
-        if row["status"] in ("queued", "running"):
-            raise HTTPException(409, "the investigation has not finished")
         report = await repository.get_report(session, investigation_id)
     if report is None:
+        if row["status"] in ("queued", "running"):
+            raise HTTPException(409, "the investigation has not finished")
         raise HTTPException(404, "no report: the investigation failed")
     return report
 

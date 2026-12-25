@@ -38,3 +38,39 @@ def test_tools_role_reads_telemetry(tools_conn):
 def test_tools_role_can_do_nothing_else(tools_conn, sql):
     with pytest.raises(InsufficientPrivilege):
         tools_conn.execute(sql)
+
+
+@pytest.fixture
+def responder_conn(clean, urls):
+    with psycopg.connect(plain(urls["responder"]), autocommit=True) as conn:
+        yield conn
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE response_actions SET target = 'x'",
+        "UPDATE response_actions SET action = 'x'",
+        "UPDATE response_actions SET evidence_ids = '{}'",
+        "DELETE FROM response_actions",
+        "INSERT INTO environment_state (target_type, target, property, action_id) "
+        "VALUES ('host', 'h', 'isolated', gen_random_uuid())",
+        "UPDATE environment_state SET target = 'x'",
+    ],
+)
+def test_app_role_cannot_rewrite_actions_or_apply_them(app_conn, sql):
+    with pytest.raises(InsufficientPrivilege):
+        app_conn.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE response_actions SET decision = 'approve'",
+        "SELECT * FROM alerts",
+        "DELETE FROM environment_state",
+    ],
+)
+def test_responder_can_only_apply(responder_conn, sql):
+    with pytest.raises(InsufficientPrivilege):
+        responder_conn.execute(sql)

@@ -85,6 +85,8 @@ def build_report(
     gaps = []
     if not (alert.user or alert.host or alert.source_ip):
         gaps.append("the alert names no user, host or source address")
+    if note := state.get("response_note"):
+        gaps.append(note)
 
     cited = set(correlation.timeline_event_ids) if correlation else set()
     ordered = sorted(

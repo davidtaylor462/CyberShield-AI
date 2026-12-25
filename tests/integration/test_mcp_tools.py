@@ -58,8 +58,9 @@ def test_mcp_child_env_has_no_secrets(monkeypatch, urls):
 
     for name in ("ANTHROPIC_API_KEY", "API_TOKEN", "DATABASE_URL"):
         monkeypatch.setenv(name, "secret")
-    for params in server_parameters(urls["tools"]).values():
-        assert set(params.env) == {"TOOLS_DATABASE_URL"}
+    for name, params in server_parameters(urls["tools"], urls["responder"]).items():
+        expected = "RESPONDER_DATABASE_URL" if name == "response" else "TOOLS_DATABASE_URL"
+        assert set(params.env) == {expected}
         assert not {"ANTHROPIC_API_KEY", "API_TOKEN", "DATABASE_URL"} & set(
             get_default_environment()
         )

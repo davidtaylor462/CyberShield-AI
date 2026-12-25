@@ -1,7 +1,37 @@
 export type Verdict = 'malicious' | 'suspicious' | 'benign' | 'inconclusive'
 export type Level = 'low' | 'medium' | 'high'
 export type Severity = Level | 'critical'
-export type Status = 'queued' | 'running' | 'completed' | 'completed_partial' | 'failed'
+export type Status =
+  | 'queued'
+  | 'running'
+  | 'awaiting_approval'
+  | 'completed'
+  | 'completed_partial'
+  | 'failed'
+export type ActionType = 'revoke_sessions' | 'reset_password' | 'block_ip' | 'isolate_host'
+
+export interface Action {
+  id: string
+  investigation_id: string
+  action: ActionType
+  target_type: 'user' | 'host' | 'ip'
+  target: string
+  evidence_ids: string[]
+  inventory: 'listed' | 'not_listed' | 'unknown' | null
+  criticality: number | null
+  other_events: number | null
+  recommended: boolean | null
+  reason: string | null
+  decision: 'approve' | 'reject' | null
+  note: string | null
+  execution_status: 'done' | 'already_in_place' | 'failed' | null
+  execution_error: string | null
+  verification: 'verified' | 'not_verified' | null
+  decidable: boolean
+  manual_step: string | null
+}
+
+export type PendingAction = Action & { rule_name: string }
 
 export interface Investigation {
   id: string
@@ -35,7 +65,7 @@ export interface AgentRun {
   simulated: boolean
 }
 
-export type Detail = Investigation & { agents: AgentRun[] }
+export type Detail = Investigation & { agents: AgentRun[]; actions: Action[] }
 
 export interface Evidence {
   id: string

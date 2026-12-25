@@ -9,6 +9,7 @@ from contracts import (
     CorrelationOutput,
     Evidence,
     LogAnalysisOutput,
+    PlannedAction,
     RiskAssessment,
     ThreatIntelOutput,
     TriageOutput,
@@ -32,5 +33,7 @@ class InvestigationState(TypedDict):
     threat_intel: ThreatIntelOutput | None
     correlation: CorrelationOutput | None
     risk: RiskAssessment | None
+    actions: list[PlannedAction]
+    response_note: str | None
     downgrades: list[str]
     errors: Annotated[list[AgentError], operator.add]

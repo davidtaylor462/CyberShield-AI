@@ -3,6 +3,7 @@ name: cybershield
 x-database-env: &database-env
   DATABASE_URL: postgresql+psycopg://app:${APP_DB_PASSWORD}@postgres:5432/cybershield
   TOOLS_DATABASE_URL: postgresql+psycopg://tools_ro:${TOOLS_DB_PASSWORD}@postgres:5432/cybershield
+  RESPONDER_DATABASE_URL: postgresql+psycopg://responder:${RESPONDER_DB_PASSWORD}@postgres:5432/cybershield
 
 services:
   postgres:

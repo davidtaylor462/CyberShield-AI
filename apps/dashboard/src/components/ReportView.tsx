@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Finding, Report } from '../types'
 import { label, time, words } from './text'
 
@@ -29,8 +29,13 @@ function Bullets({ title, items }: { title: string; items: string[] }) {
   )
 }
 
-export function ReportView({ report }: { report: Report }) {
-  const [picked, setPicked] = useState<string | null>(null)
+interface Props {
+  report: Report
+  picked: string | null
+  onPick: (id: string) => void
+}
+
+export function ReportView({ report, picked, onPick: setPicked }: Props) {
   const evidence = report.evidence.find((item) => item.id === picked)
   const panel = useRef<HTMLElement>(null)
   // On a narrow screen the panel is below the report.

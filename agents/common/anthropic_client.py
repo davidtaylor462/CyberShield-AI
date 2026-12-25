@@ -24,6 +24,7 @@ EFFORT = {
     "threat_intelligence": "low",
     "correlation": "medium",
     "risk": "low",
+    "response_planning": "medium",
 }
 MAX_TOKENS = 16000
 TIMEOUT_SECONDS = 120.0

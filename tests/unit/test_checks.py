@@ -82,3 +82,23 @@ def test_cost():
     assert cost_usd({"claude-sonnet-5-6": million}) == 12
     assert cost_usd({"some-other-model": million}) is None
     assert cost_usd({"simulated": {"input_tokens": 0, "output_tokens": 0}}) == 0
+
+
+ATTACK = Expectation(verdicts={"malicious"}, recommended={"revoke_sessions", "reset_password"})
+
+
+def proposal(action, recommended=True):
+    return {"action": action, "recommended": recommended}
+
+
+def test_attack_needs_both_user_actions_recommended():
+    both = [proposal("revoke_sessions"), proposal("reset_password")]
+    assert check(report(), ATTACK, both) == []
+    one = [proposal("revoke_sessions"), proposal("reset_password", False)]
+    assert check(report(), ATTACK, one) == ["reset_password was not recommended"]
+
+
+def test_travel_must_propose_nothing():
+    quiet = Expectation(verdicts={"malicious"})
+    assert check(report(), quiet, []) == []
+    assert "no actions expected" in check(report(), quiet, [proposal("block_ip", False)])[0]

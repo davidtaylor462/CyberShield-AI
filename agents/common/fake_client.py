@@ -14,19 +14,22 @@ from agents.common.client import (
     ToolSpec,
 )
 from intelligence.evidence import evidence_id
+from intelligence.response.candidates import candidate_id
 
 MODEL = "simulated"
-REFERENCE = re.compile(r"^@(alert|log_event|reputation|asset):(.+)$")
+REFERENCE = re.compile(r"^@(alert|log_event|reputation|asset|action):(.+)$")
 Script = dict[str, Any]
 
 
 def _resolve(value: Any) -> Any:
-    """Turn "@log_event:evt-1" into the evidence ID code would create."""
+    """Turn "@log_event:evt-1" or "@action:block_ip:x" into the ID code would create."""
     if isinstance(value, dict):
         return {key: _resolve(item) for key, item in value.items()}
     if isinstance(value, list):
         return [_resolve(item) for item in value]
     if isinstance(value, str) and (match := REFERENCE.match(value)):
+        if match[1] == "action":
+            return candidate_id(*match[2].split(":", 1))
         return evidence_id(match[1], match[2])
     return value
 

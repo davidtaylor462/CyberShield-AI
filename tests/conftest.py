@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TEST_DB = "cybershield_test"
 TOKEN = "test-token"
 TABLES = (
-    "reports, agent_runs, findings, evidence, investigations, alerts, audit_log, log_events, assets"
+    "environment_state, response_actions, reports, agent_runs, findings, evidence, "
+    "investigations, alerts, audit_log, log_events, assets"
 )
 
 
@@ -51,6 +52,7 @@ def urls() -> dict[str, str]:
         "migration": _test_url("MIGRATION_DATABASE_URL"),
         "app": _test_url("DATABASE_URL"),
         "tools": _test_url("TOOLS_DATABASE_URL"),
+        "responder": _test_url("RESPONDER_DATABASE_URL"),
     }
 
 
@@ -63,7 +65,7 @@ async def database(urls: dict[str, str]) -> None:
     with conn:
         conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
         conn.execute(f"CREATE DATABASE {TEST_DB}")
-    await migrate(urls["migration"], urls["app"], urls["tools"])
+    await migrate(urls["migration"], urls["app"], urls["tools"], urls["responder"])
 
 
 @pytest.fixture
@@ -79,6 +81,7 @@ def make_settings(urls: dict[str, str], **overrides: object):
         "database_url": urls["app"],
         "migration_database_url": urls["migration"],
         "tools_database_url": urls["tools"],
+        "responder_database_url": urls["responder"],
         "api_token": TOKEN,
         "demo_mode": False,
         "llm_mode": "fake",

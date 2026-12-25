@@ -21,8 +21,9 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | Stored script in the dashboard | React escaping; no raw HTML rendering; indicators shown as text, not links |
 | Unauthorised API use | Bearer token, localhost binding, body size and rate limits |
 | Runaway cost | Call, token and time limits per agent; 2 concurrent investigations |
-| Unapproved response action (milestone 2) | Fixed typed playbooks; approval bound to the exact action and arguments; no shell; executor is not an LLM tool |
+| Unapproved response action | Four fixed actions; code picks targets from suspicious log events; the response server takes only a row ID and refuses unless approved; proposed columns cannot be updated; no shell; no agent may call it |
+| Injection steers the recommendation | The model cannot add, change or hide an action; the analyst sees evidence and facts for every one |
 
 ## Residual risk
 
-A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts are advice to an analyst. The system is for synthetic data in an isolated environment, not for production use.
+A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.

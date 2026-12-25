@@ -9,6 +9,7 @@ const TONES: Record<string, string> = {
   medium: 'text-medium',
   inconclusive: 'text-medium',
   completed_partial: 'text-medium',
+  awaiting_approval: 'text-medium',
   low: 'text-low',
   benign: 'text-low',
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-## Milestone 1
+## Built (milestones 1 and 2)
 
 ```mermaid
 flowchart LR
@@ -13,6 +13,8 @@ flowchart LR
     G --> L[Logs MCP]
     G --> T[Threat intel MCP<br/>mock provider]
     G --> A[Assets MCP]
+    G -- approved actions only --> E[Response MCP<br/>simulated environment]
+    E --> P
     API --> P[(PostgreSQL)]
     G --> P
     L --> P
@@ -30,7 +32,10 @@ flowchart TD
     TI --> CO
     CO --> V[Validate citations<br/>and verdict rules]
     V --> RS[Risk assessment]
-    RS --> RP[Report]
+    RS --> PL[Response planning<br/>code offers, Claude advises]
+    PL -- no actions --> RP[Report]
+    PL -- actions --> H{Analyst decides<br/>each action}
+    H --> EX[Execute approved] --> VE[Verify] --> RP
 ```
 
 Triage never ends an investigation early in milestone 1. A wrong early dismissal is the costliest mistake, and the false-positive scenario needs the full path.
@@ -54,7 +59,7 @@ flowchart TD
 | `apps/api` | HTTP, auth, validation, starting investigations | `orchestration`, database |
 | `orchestration` | Graph, state, routing, checkpoints | `agents` |
 | `agents/*` | One prompt, one typed input and output each | model client, tool client |
-| `mcp_servers/*` | Typed, read-only tools | database or fixtures |
+| `mcp_servers/*` | Typed tools; all read-only except `response` | database or fixtures |
 | `intelligence` | Citation validation, verdict rules, risk formula | nothing (pure functions) |
 
 Agents never import each other. They communicate only through the state.
@@ -78,12 +83,13 @@ The layout from the master specification. Directories are created when first use
 
 ```text
 apps/api/            apps/dashboard/
-agents/              alert_triage, log_analysis, threat_intelligence, attack_correlation, risk_assessment
+agents/              alert_triage, log_analysis, threat_intelligence, attack_correlation,
+                     risk_assessment, response_planning
 orchestration/       graph.py, state.py, runner.py, checkpoints.py
-mcp_servers/         logs, threat_intelligence, assets
+mcp_servers/         logs, threat_intelligence, assets, response
 contracts/           shared Pydantic types
 database/            migrations and queries
-intelligence/        evidence, correlation, risk_engine, report
+intelligence/        evidence, correlation, risk_engine, response, report
 infrastructure/      docker
 evaluation/          datasets (the scenarios), evaluators
 tests/               unit, integration, agents, end_to_end

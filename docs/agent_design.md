@@ -82,6 +82,15 @@ Parallel branches write different keys, or keys with a reducer.
 
 `search_events` has no free-text query language. Private and reserved IP addresses are never sent to an external reputation provider. The local mock provider accepts them, so scenarios can use documentation address ranges.
 
+## Response planning (milestone 2)
+
+Code builds the candidates (`revoke_sessions`, `reset_password`, `block_ip`, `isolate_host`)
+only for `malicious` or `suspicious` results, and only from log analysis's
+`suspicious_event_ids`. One structured call (effort `medium`, no tools) returns, per candidate,
+`recommended` and a `reason`. Unknown and repeated IDs are dropped, and a candidate the model
+left out is still offered. The graph then pauses; execution and verification are plain code.
+`count_events` (logs) and `execute_action` (response) are called by code, never offered to a model.
+
 ## Claude client
 
 - One wrapper in `agents/common/`, used by every agent.

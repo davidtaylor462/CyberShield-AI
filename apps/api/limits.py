@@ -10,6 +10,7 @@ from apps.api.errors import error_response
 
 MAX_BODY_BYTES = 64 * 1024
 POSTS_PER_MINUTE = 10
+DECISIONS_PER_MINUTE = 60
 
 
 class BodyLimit:
@@ -63,3 +64,7 @@ class RateLimiter:
 
 def limit_posts(request: Request) -> None:
     request.app.state.limiter.check()
+
+
+def limit_decisions(request: Request) -> None:
+    request.app.state.decision_limiter.check()

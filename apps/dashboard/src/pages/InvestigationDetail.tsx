@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { ReportView } from '../components/ReportView'
+import { ResponseSection } from '../components/ResponseSection'
 import { label, time, words } from '../components/text'
 import { Tone } from '../components/Tone'
 import type { Detail, Report } from '../types'
 
 const POLL_MS = 2000
-const AGENTS = ['triage', 'log_analysis', 'threat_intelligence', 'correlation', 'risk']
+const AGENTS = [
+  'triage',
+  'log_analysis',
+  'threat_intelligence',
+  'correlation',
+  'risk',
+  'response_planning',
+]
 
 export function InvestigationDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [problem, setProblem] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
+  const [decisions, setDecisions] = useState(0) // bumping it reloads and restarts polling
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -22,12 +32,14 @@ export function InvestigationDetail({ id }: { id: string }) {
         if (stopped) return
         setDetail(found)
         setProblem('')
-        if (found.status === 'queued' || found.status === 'running') {
-          timer = setTimeout(poll, POLL_MS)
-        } else if (found.status !== 'failed') {
+        const busy = found.status === 'queued' || found.status === 'running'
+        // With actions on offer the report is already saved, even while they run.
+        if (found.status !== 'failed' && (!busy || found.actions.length > 0)) {
           const result = await api<Report>(`/investigations/${id}/report`)
-          if (!stopped) setReport(result)
+          if (stopped) return
+          setReport(result)
         }
+        if (busy) timer = setTimeout(poll, POLL_MS)
       } catch (error) {
         if (stopped) return
         setProblem((error as Error).message)
@@ -40,7 +52,7 @@ export function InvestigationDetail({ id }: { id: string }) {
       stopped = true
       clearTimeout(timer)
     }
-  }, [id])
+  }, [id, decisions])
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -101,7 +113,14 @@ export function InvestigationDetail({ id }: { id: string }) {
               )
             })}
           </ul>
-          {report && <ReportView report={report} />}
+          {detail.actions.length > 0 && (
+            <ResponseSection
+              actions={detail.actions}
+              onDecided={() => setDecisions((count) => count + 1)}
+              onPickEvidence={setPicked}
+            />
+          )}
+          {report && <ReportView report={report} picked={picked} onPick={setPicked} />}
         </>
       )}
     </main>

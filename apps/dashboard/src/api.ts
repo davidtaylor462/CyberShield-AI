@@ -15,7 +15,7 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+    headers: { ...init.headers, Authorization: `Bearer ${getToken() ?? ''}` },
   })
   if (response.status === 401) {
     clearToken()

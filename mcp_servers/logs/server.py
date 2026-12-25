@@ -1,7 +1,7 @@
 """Search security telemetry. Typed filters only; there is no query language."""
 
 from datetime import timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from pydantic import AwareDatetime, Field
@@ -39,6 +39,16 @@ def search_events(
         params,
     )
     return {"events": [LogEvent(**row).model_dump(mode="json") for row in rows]}
+
+
+@server.tool()
+def count_events(field: Literal["user", "host", "source_ip"], value: str) -> dict[str, int]:
+    """How many stored events name this user, host or source address."""
+    column = {"user": "user_name", "host": "host", "source_ip": "source_ip"}[field]
+    rows = query(
+        f"SELECT count(*) AS count FROM log_events WHERE {column} = %(value)s", {"value": value}
+    )
+    return {"count": rows[0]["count"]}
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Detail, Report } from '../types'
+import type { Action, Detail, Report } from '../types'
 
 export const investigation: Detail = {
   id: 'inv-1',
@@ -25,6 +25,7 @@ export const investigation: Detail = {
     { agent: 'triage', calls: 1, input_tokens: 10, output_tokens: 5, latency_ms: 900,
       error: null, simulated: true },
   ],
+  actions: [],
 }
 
 export const report: Report = {
@@ -56,6 +57,16 @@ export const report: Report = {
   downgrades: ['malicious lowered to suspicious'],
   usage: { calls: 5, input_tokens: 100, output_tokens: 50, latency_ms: 4000, by_model: {} },
   simulated: true,
+}
+
+export function action(overrides: Partial<Action> = {}): Action {
+  return {
+    id: 'a-1', investigation_id: 'inv-1', action: 'isolate_host', target_type: 'host',
+    target: 'db-crm-01', evidence_ids: ['ev-1'], inventory: 'listed', criticality: 4,
+    other_events: 0, recommended: true, reason: 'Data left this server.', decision: null,
+    note: null, execution_status: null, execution_error: null, verification: null,
+    decidable: true, manual_step: null, ...overrides,
+  }
 }
 
 /** Answer requests by path; returns the mock so calls can be counted. */

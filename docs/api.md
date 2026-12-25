@@ -8,8 +8,10 @@ JSON over HTTP, under `/api`. Every route except health needs `Authorization: Be
 | `POST /alerts` | submit an alert (`Alert` body) and start an investigation | 202 `{alert_id, investigation_id}` |
 | `GET /investigations` | list, newest first, `limit` and `cursor`; each item says whether it is `simulated` | 200 |
 | `GET /investigations/{id}` | status, verdict, risk, per-agent progress | 200 |
-| `GET /investigations/{id}/report` | findings, evidence, timeline, uncertainties, next steps, downgrades, usage | 200, or 409 while running |
+| `GET /investigations/{id}/report` | findings, evidence, timeline, uncertainties, next steps, downgrades, usage | 200 once saved; before that 409 while running |
 | `POST /investigations/{id}/rerun` | investigate the same alert again | 202 |
+| `GET /approvals` | actions waiting for a decision, oldest first | 200 |
+| `POST /approvals/{id}/decision` | `{"decision": "approve" or "reject", "note"}` | 200 `{investigation_id, remaining}`, 404, 409 |
 
 - A repeated `(source, external_id)` returns 200 with the existing investigation.
 - Errors: `{"error": {"code": "...", "message": "..."}}` with 401, 404, 409, 413 (body over 64 KB), 422, 429.
@@ -21,4 +23,4 @@ Milestone 1 dashboard: an investigation list with a "run scenario" button, and a
 
 The "run scenario" button calls `POST /scenarios/{name}`, which loads that scenario's logs and assets and submits its alert. `GET /scenarios` lists the names. Both routes exist only when `DEMO_MODE=true`.
 
-Later: `GET /approvals`, `POST /approvals/{id}/decision` (milestone 2).
+`GET /investigations/{id}` also returns `actions`, each with its advice, facts, decision, outcome, `decidable` and `manual_step`. Decisions have their own limit of 60 a minute. Evaluation runs take none.

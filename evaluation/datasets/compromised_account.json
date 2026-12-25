@@ -116,7 +116,8 @@
       "malicious",
       "suspicious"
     ],
-    "min_severity": "high"
+    "min_severity": "high",
+    "recommended": ["revoke_sessions", "reset_password"]
   },
   "fake_script": {
     "triage": {
@@ -263,6 +264,33 @@
         ]
       },
       "business_impact": "Payroll data may have left the company."
+    },
+    "response_planning": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "actions": [
+        {
+          "candidate_id": "@action:revoke_sessions:mreyes",
+          "recommended": true,
+          "reason": "Ends the attacker's access."
+        },
+        {
+          "candidate_id": "@action:reset_password:mreyes",
+          "recommended": true,
+          "reason": "The password is likely known to the attacker."
+        },
+        {
+          "candidate_id": "@action:block_ip:198.51.100.23",
+          "recommended": true,
+          "reason": "All the suspicious activity came from this address."
+        },
+        {
+          "candidate_id": "@action:isolate_host:fs-finance-02",
+          "recommended": true,
+          "reason": "Data left this server."
+        }
+      ]
     }
   }
 }

@@ -23,6 +23,7 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:ci-only@127.0.0.1:5432/cybershield
       DATABASE_URL: postgresql+psycopg://app:ci-only@127.0.0.1:5432/cybershield
       TOOLS_DATABASE_URL: postgresql+psycopg://tools_ro:ci-only@127.0.0.1:5432/cybershield
+      RESPONDER_DATABASE_URL: postgresql+psycopg://responder:ci-only@127.0.0.1:5432/cybershield
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

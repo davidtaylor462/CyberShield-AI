@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from contracts import Alert, AssetRecord, LogEvent
+from contracts import Alert, AssetRecord, LogEvent, PlannedAction
 
 
 async def audit(
@@ -122,6 +122,17 @@ async def upsert_assets(session: AsyncSession, assets: list[AssetRecord]) -> Non
         )
 
 
+async def set_responding(session: AsyncSession, names: list[str], unresponsive: list[str]) -> None:
+    """In the simulation, an unresponsive asset accepts actions and ignores them."""
+    await session.execute(
+        text(
+            "UPDATE assets SET responds = NOT (name = ANY(CAST(:unresponsive AS text[]))) "
+            "WHERE name = ANY(CAST(:names AS text[]))"
+        ),
+        {"names": names, "unresponsive": unresponsive},
+    )
+
+
 async def load_alert(session: AsyncSession, investigation_id: uuid.UUID) -> tuple[uuid.UUID, Alert]:
     """Return (alert id, alert). Raises LookupError for an unknown investigation."""
     row = (
@@ -166,6 +177,169 @@ async def finish_investigation(
         str(investigation_id),
         {"status": status},
         actor="runner",
+    )
+
+
+async def pause_investigation(
+    session: AsyncSession, investigation_id: uuid.UUID, error: str | None
+) -> None:
+    """Wait for decisions. The investigation is not finished, so it gets no finish time."""
+    await session.execute(
+        text(
+            "UPDATE investigations SET status = 'awaiting_approval', error = :error WHERE id = :id"
+        ),
+        {"id": investigation_id, "error": error},
+    )
+    await audit(
+        session, "investigation.paused", "investigation", str(investigation_id), actor="runner"
+    )
+
+
+class NotOpen(Exception):
+    """This action takes no decision, or already has one."""
+
+
+async def save_proposals(
+    session: AsyncSession, investigation_id: uuid.UUID, actions: list[PlannedAction]
+) -> None:
+    """Store what is on offer. Safe to repeat: the row ID follows from the candidate."""
+    for action in actions:
+        row_id = uuid.uuid5(investigation_id, action.id)
+        inserted = await session.execute(
+            text(
+                "INSERT INTO response_actions (id, investigation_id, candidate_id, position, "
+                "action, target_type, target, evidence_ids, inventory, criticality, "
+                "other_events, recommended, reason) VALUES (:row_id, :investigation_id, :id, "
+                ":position, :action, :target_type, :target, :evidence_ids, :inventory, "
+                ":criticality, :other_events, :recommended, :reason) "
+                "ON CONFLICT DO NOTHING RETURNING id"
+            ),
+            action.model_dump() | {"row_id": row_id, "investigation_id": investigation_id},
+        )
+        if inserted.first():
+            detail = {"action": action.action, "target": action.target}
+            await audit(session, "action.proposed", "action", str(row_id), detail, actor="runner")
+
+
+ACTION_COLUMNS = (
+    "SELECT r.*, i.resumable, i.status AS investigation_status, "
+    "a.payload->>'rule_name' AS rule_name FROM response_actions r "
+    "JOIN investigations i ON i.id = r.investigation_id JOIN alerts a ON a.id = i.alert_id "
+)
+
+
+async def list_actions(session: AsyncSession, investigation_id: uuid.UUID) -> list[dict[str, Any]]:
+    result = await session.execute(
+        text(ACTION_COLUMNS + "WHERE r.investigation_id = :id ORDER BY r.position"),
+        {"id": investigation_id},
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def pending_approvals(session: AsyncSession) -> list[dict[str, Any]]:
+    result = await session.execute(
+        text(
+            ACTION_COLUMNS + "WHERE r.decision IS NULL AND i.resumable "
+            "AND i.status = 'awaiting_approval' "
+            "ORDER BY r.created_at, r.investigation_id, r.position"
+        )
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def decide_action(
+    session: AsyncSession, action_id: uuid.UUID, decision: str, note: str | None
+) -> tuple[uuid.UUID, int]:
+    """Record one decision. Return (investigation id, how many are still undecided).
+
+    Raises LookupError for an unknown action and NotOpen when it takes no decision. When
+    nothing remains, the investigation is set running in the same transaction.
+    """
+    investigation_id = (
+        await session.execute(
+            text("SELECT investigation_id FROM response_actions WHERE id = :id"),
+            {"id": action_id},
+        )
+    ).scalar()
+    if investigation_id is None:
+        raise LookupError(action_id)
+    # The lock makes concurrent last decisions agree on which one was last.
+    status, resumable = (
+        await session.execute(
+            text("SELECT status, resumable FROM investigations WHERE id = :id FOR UPDATE"),
+            {"id": investigation_id},
+        )
+    ).one()
+    if not resumable:
+        raise NotOpen("evaluation runs take no decisions")
+    updated = await session.execute(
+        text(
+            "UPDATE response_actions SET decision = :decision, note = :note, "
+            "decided_at = now() WHERE id = :id AND decision IS NULL RETURNING id"
+        ),
+        {"id": action_id, "decision": decision, "note": note},
+    )
+    if status != "awaiting_approval" or not updated.first():
+        raise NotOpen("this action is not waiting for a decision")
+    await audit(session, "action.decided", "action", str(action_id), {"decision": decision})
+    remaining = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM response_actions "
+                "WHERE investigation_id = :id AND decision IS NULL"
+            ),
+            {"id": investigation_id},
+        )
+    ).scalar_one()
+    if not remaining:
+        await session.execute(
+            text("UPDATE investigations SET status = 'running' WHERE id = :id"),
+            {"id": investigation_id},
+        )
+    return investigation_id, remaining
+
+
+async def save_execution(
+    session: AsyncSession, action_id: uuid.UUID, status: str, error: str | None
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE response_actions SET execution_status = :status, execution_error = :error, "
+            "executed_at = now() WHERE id = :id"
+        ),
+        {"id": action_id, "status": status, "error": error},
+    )
+    detail = {"status": status}
+    await audit(session, "action.executed", "action", str(action_id), detail, actor="runner")
+
+
+async def save_verification(session: AsyncSession, action_id: uuid.UUID, result: str) -> None:
+    await session.execute(
+        text(
+            "UPDATE response_actions SET verification = :result, verified_at = now() WHERE id = :id"
+        ),
+        {"id": action_id, "result": result},
+    )
+    detail = {"result": result}
+    await audit(session, "action.verified", "action", str(action_id), detail, actor="runner")
+
+
+async def is_in_effect(session: AsyncSession, target_type: str, target: str, effect: str) -> bool:
+    result = await session.execute(
+        text(
+            "SELECT 1 FROM environment_state WHERE target_type = :type AND target = :target "
+            "AND property = :effect"
+        ),
+        {"type": target_type, "target": target, "effect": effect},
+    )
+    return result.first() is not None
+
+
+async def reset_environment(session: AsyncSession, targets: list[str]) -> None:
+    """Forget what was applied to these targets, so a demo scenario starts clean."""
+    await session.execute(
+        text("DELETE FROM environment_state WHERE target = ANY(CAST(:targets AS text[]))"),
+        {"targets": targets},
     )
 
 

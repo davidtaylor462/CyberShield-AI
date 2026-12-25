@@ -7,19 +7,23 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import interrupt
 
 from agents.alert_triage.agent import run_triage
 from agents.attack_correlation.agent import run_correlation
 from agents.common.client import AgentFailure, CallRecord, ModelClient
 from agents.common.tools import ToolClient, ToolError
 from agents.log_analysis.agent import run_log_analysis
+from agents.response_planning.agent import run_response_planning
 from agents.risk_assessment.agent import run_risk
 from agents.threat_intelligence.agent import run_threat_intel
 from contracts import AgentError, AssetRecord
 from intelligence.correlation.rules import apply_rules
 from intelligence.evidence import from_asset
 from intelligence.redact import redact
+from intelligence.response.candidates import build_candidates, merge_advice
 from intelligence.risk_engine.score import score
+from orchestration.response import ActionStore, add_facts, execute_approved, verify_approved
 from orchestration.state import InvestigationState, merge_by_id
 
 
@@ -28,6 +32,7 @@ class Deps:
     model: ModelClient
     tools: ToolClient
     record_run: Callable[[str, list[CallRecord]], Awaitable[None]]
+    actions: ActionStore | None = None  # needed once an investigation is approved
 
 
 Update = dict[str, Any]
@@ -165,6 +170,43 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
         errors += update.pop("errors", [])
         return update | {"risk": assessment, "evidence": evidence, "errors": errors}
 
+    async def response(state: InvestigationState) -> Update:
+        conclusion, logs = state["correlation"], state["log_analysis"]
+        if conclusion is None or conclusion.verdict not in ("malicious", "suspicious"):
+            return {}
+        suspicious = set(logs.suspicious_event_ids) if logs else set()
+        candidates = build_candidates(conclusion.verdict, list(suspicious), state["evidence"])
+        if not candidates:
+            return {"response_note": "no action could be tied to a log event"}
+        candidates, errors = await add_facts(deps.tools, candidates)
+        events = [item for item in state["evidence"] if item.id in suspicious]
+        update = await guarded(
+            deps,
+            state,
+            "response_planning",
+            "plan",
+            run_response_planning(deps.model, state["alert"], conclusion, events, candidates),
+        )
+        actions = merge_advice(candidates, update.get("plan"))
+        return {"actions": actions, "errors": errors + update.get("errors", [])}
+
+    async def approval(state: InvestigationState) -> Update:
+        # Decisions are read from the database; resuming only wakes the graph.
+        interrupt("awaiting decisions")
+        return {}
+
+    async def execute(state: InvestigationState) -> Update:
+        assert deps.actions is not None
+        await execute_approved(deps.tools, deps.actions, state["investigation_id"])
+        return {}
+
+    async def verify(state: InvestigationState) -> Update:
+        assert deps.actions is not None
+        return {"errors": await verify_approved(deps.actions, state["investigation_id"])}
+
+    def after_response(state: InvestigationState) -> str:
+        return "approval" if state.get("actions") else END
+
     def after_triage(state: InvestigationState) -> list[str]:
         if state["triage"] is None:
             return [END]
@@ -182,5 +224,13 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
     graph.add_node("risk_agent", risk)
     graph.add_edge(["log_analysis_agent", "threat_intel_agent"], "correlation_agent")
     graph.add_edge("correlation_agent", "risk_agent")
-    graph.add_edge("risk_agent", END)
+    graph.add_node("response_agent", response)
+    graph.add_edge("risk_agent", "response_agent")
+    graph.add_node("approval", approval)
+    graph.add_conditional_edges("response_agent", after_response, ["approval", END])
+    graph.add_node("execute", execute)
+    graph.add_node("verify", verify)
+    graph.add_edge("approval", "execute")
+    graph.add_edge("execute", "verify")
+    graph.add_edge("verify", END)
     return graph.compile(checkpointer=checkpointer)

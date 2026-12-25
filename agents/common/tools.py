@@ -1,4 +1,4 @@
-"""The only way agents reach data: an allowlisted client over three stdio MCP servers."""
+"""The only way agents reach data: an allowlisted client over four stdio MCP servers."""
 
 import asyncio
 import sys
@@ -16,11 +16,16 @@ SERVERS = {
     "check_ip": "threat_intelligence",
     "check_domain": "threat_intelligence",
     "check_hash": "threat_intelligence",
+    "count_events": "logs",
+    "execute_action": "response",
 }
 ALLOWED_TOOLS: dict[str, frozenset[str]] = {
     "log_analysis": frozenset({"search_events", "get_asset"}),
     "threat_intelligence": frozenset({"check_ip", "check_domain", "check_hash"}),
-    "risk": frozenset({"get_asset"}),  # called by code, never offered to the model
+    # The rest are called by code and never offered to a model.
+    "risk": frozenset({"get_asset"}),
+    "response": frozenset({"get_asset", "count_events"}),
+    "executor": frozenset({"execute_action"}),
 }
 
 
@@ -36,24 +41,37 @@ class ToolClient(Protocol):
     async def call(self, agent: str, tool: str, args: dict[str, Any]) -> dict[str, Any]: ...
 
 
-def server_parameters(tools_database_url: str) -> dict[str, StdioServerParameters]:
-    """How to start each server. Children get no secret except the read-only database URL."""
+def server_parameters(
+    tools_database_url: str, responder_database_url: str | None = None
+) -> dict[str, StdioServerParameters]:
+    """How to start each server. A child gets no secret except its own database URL."""
+    environments = {
+        name: {"TOOLS_DATABASE_URL": tools_database_url}
+        for name in sorted(set(SERVERS.values()) - {"response"})
+    }
+    if responder_database_url:
+        environments["response"] = {"RESPONDER_DATABASE_URL": responder_database_url}
     return {
         name: StdioServerParameters(
             command=sys.executable,
             args=["-m", f"mcp_servers.{name}.server"],
-            env={"TOOLS_DATABASE_URL": tools_database_url},
+            env=env,
             cwd=ROOT,
         )
-        for name in sorted(set(SERVERS.values()))
+        for name, env in environments.items()
     }
 
 
 class McpToolClient:
     """Start a server for each call, so a hung or crashed one cannot poison later calls."""
 
-    def __init__(self, tools_database_url: str, timeout: float = TOOL_TIMEOUT_SECONDS) -> None:
-        self._parameters = server_parameters(tools_database_url)
+    def __init__(
+        self,
+        tools_database_url: str,
+        responder_database_url: str | None = None,
+        timeout: float = TOOL_TIMEOUT_SECONDS,
+    ) -> None:
+        self._parameters = server_parameters(tools_database_url, responder_database_url)
         self._timeout = timeout
 
     async def __aenter__(self) -> Self:

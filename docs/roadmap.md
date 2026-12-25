@@ -28,11 +28,16 @@ Also: every `observed` finding cites existing evidence, latency and tokens are r
 
 Cost is unmeasured. A rough guess is under $0.50 per investigation on Opus 5.6; step 3 starts measuring it.
 
+## Milestone 2: response with human approval
+
+Status on 2026-12-25: built and passing with scripted answers. **Not evaluated on a real
+model**, and milestone 1's real-model runs above are still outstanding. Design:
+[milestone 2](superpowers/specs/2026-12-25-milestone-2-design.md).
+
 ## Later
 
 | Milestone | Adds |
 |---|---|
-| 2 | Response planning, human approval interrupt, mock playbook executor, verification |
 | 3 | Threat hunting, MITRE ATT&CK mapping, VirusTotal, AbuseIPDB, OTX (check free-tier limits and terms first) |
 | 4 | Incident memory and similar-incident retrieval with pgvector |
 | 5 | Wazuh, Redis, Kafka, as Compose profiles so they need not all run at once |

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str
     migration_database_url: str = ""
     tools_database_url: str
+    responder_database_url: str
     api_token: SecretStr
     demo_mode: bool = False
     llm_mode: Literal["real", "fake"] = "real"

@@ -60,7 +60,8 @@ async def test_each_scenario_completes_with_report(clean, urls, name):
     model = FakeModelClient.from_scenarios()
     detail, response = await run(urls, model, f"/api/scenarios/{name}")
     report, expect = response.json(), load(name).expect
-    assert detail["status"] == "completed", detail["error"]
+    status = "completed" if name == "legitimate_travel" else "awaiting_approval"
+    assert detail["status"] == status, detail["error"]
     assert detail["verdict"] == report["verdict"] in expect.verdicts
     assert detail["risk_score"] == report["risk"]["score"]
     if expect.min_severity:

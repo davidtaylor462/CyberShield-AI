@@ -27,6 +27,7 @@ from evaluation.evaluators.checks import check, cost_usd
 from intelligence.report import Report
 from orchestration.checkpoints import checkpointer
 from orchestration.graph import Deps, build_graph
+from orchestration.response import DatabaseActionStore
 from orchestration.runner import Runner, recorder
 
 RESULTS = Path(__file__).parent / "results"
@@ -44,9 +45,14 @@ async def evaluate(runs: int, fake: bool, names: tuple[str, ...] = scenarios.NAM
     try:
         async with (
             checkpointer(settings.database_url) as saver,
-            McpToolClient(settings.tools_database_url) as tools,
+            McpToolClient(settings.tools_database_url, settings.responder_database_url) as tools,
         ):
-            runner = Runner(engine, build_graph(Deps(model, tools, recorder(engine)), saver))
+            runner = Runner(
+                engine,
+                build_graph(
+                    Deps(model, tools, recorder(engine), DatabaseActionStore(engine)), saver
+                ),
+            )
             for name in names:
                 for number in range(1, runs + 1):
                     row, ok = await _one(engine, runner, name, number)
@@ -82,6 +88,7 @@ async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> t
     async with AsyncSession(engine) as session:
         row = await repository.get_investigation(session, investigation_id)
         content = await repository.get_report(session, investigation_id)
+        actions = await repository.list_actions(session, investigation_id)
     assert row is not None
     if content is None:
         return (
@@ -90,9 +97,14 @@ async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> t
             False,
         )
     report = Report.model_validate(content)
-    failures = check(report, scenario.expect)
-    if row["status"] != "completed":
+    failures = check(report, scenario.expect, actions)
+    # Evaluation approves nothing, so an attack is left waiting for decisions.
+    waiting = "awaiting_approval" if scenario.expect.recommended else "completed"
+    if row["status"] != waiting:
         failures.append(f"status {row['status']}: {row['error']}")
+    elif row["error"]:
+        # A run with a failed agent still pauses for approval, so status alone hides it.
+        failures.append(f"errors: {row['error']}")
     cost = cost_usd(report.usage.by_model)
     result = "pass" if not failures else "FAIL: " + "; ".join(failures)
     return (

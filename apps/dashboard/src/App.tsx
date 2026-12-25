@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getToken, setToken } from './api'
+import { Approvals } from './pages/Approvals'
 import { InvestigationDetail } from './pages/InvestigationDetail'
 import { InvestigationList } from './pages/InvestigationList'
 
@@ -51,6 +52,7 @@ export default function App() {
       </main>
     )
 
+  if (hash === '#/approvals') return <Approvals />
   const id = hash.match(/^#\/investigations\/([\w-]+)$/)?.[1]
   return id ? <InvestigationDetail key={id} id={id} /> : <InvestigationList />
 }
