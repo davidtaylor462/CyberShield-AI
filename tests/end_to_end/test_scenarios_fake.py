@@ -8,7 +8,7 @@ from agents.common.fake_client import FakeModelClient
 from contracts import SEVERITY_ORDER
 from evaluation.scenarios import NAMES, load
 from tests.conftest import TOKEN, client_for, make_settings, plain
-from tests.factories import EMPTY, LOGS, RISK, TRIAGE, alert
+from tests.factories import EMPTY, RISK, SEARCHED, TRIAGE, alert
 
 CLAIM = EMPTY | {
     "findings": [
@@ -26,7 +26,7 @@ CLAIM = EMPTY | {
     "affected_users": [],
     "affected_hosts": [],
 }
-SCRIPT = {"triage": TRIAGE, "log_analysis": LOGS, "correlation": CLAIM, "risk": RISK}
+SCRIPT = {"triage": TRIAGE, "log_analysis": SEARCHED, "correlation": CLAIM, "risk": RISK}
 
 
 def rows(urls, sql):

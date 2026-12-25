@@ -55,9 +55,13 @@ make dev-dashboard    # in another terminal: http://localhost:5173
 
 ## Evaluate
 
+With a key in `.env`, start with `make eval-one` and read the time and cost in its row before
+running all nine. Each agent has a 120 s limit.
+
 ```bash
 make eval-fake   # checks the pipeline, free
-make eval        # three runs per scenario with the real model, costs money
+make eval-one    # one investigation with the real model, costs money
+make eval        # three runs per scenario (nine investigations), costs money
 ```
 
 Each writes a table of verdict, severity, pass or fail, time, tokens and cost to

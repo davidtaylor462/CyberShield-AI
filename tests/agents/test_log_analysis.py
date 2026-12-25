@@ -27,9 +27,17 @@ async def test_log_events_become_evidence_with_ids_shown_to_model():
 
 async def test_missing_asset_adds_no_evidence():
     model = FakeModelClient(
-        {"log_analysis": {"calls": [{"tool": "get_asset", "args": {"name": "x"}}], "output": LOGS}}
+        {
+            "log_analysis": {
+                "calls": [SEARCH, {"tool": "get_asset", "args": {"name": "x"}}],
+                "output": LOGS,
+            }
+        }
     )
     _, evidence = await run_log_analysis(
-        model, StubTools(get_asset={"asset": None}), alert(), TriageOutput(**TRIAGE)
+        model,
+        StubTools(search_events={"events": []}, get_asset={"asset": None}),
+        alert(),
+        TriageOutput(**TRIAGE),
     )
     assert evidence == []

@@ -11,7 +11,7 @@ from agents.log_analysis.agent import TOOLS, run_log_analysis
 from contracts import TriageOutput
 from evaluation.scenarios import NAMES, load
 from tests.conftest import TOKEN, client_for, make_settings
-from tests.factories import LATER, LOGS, SEARCH, TRIAGE, StubTools, alert
+from tests.factories import LATER, LOGS, SEARCH, SEARCHED, TRIAGE, StubTools, alert
 
 WINDOW = {"start": "2026-12-19T00:00:00Z", "end": "2026-12-21T00:00:00Z"}
 
@@ -74,7 +74,7 @@ async def submit(urls, body, script, break_assets=False):
     return detail, report
 
 
-SCRIPT = {"triage": TRIAGE, "log_analysis": LOGS} | LATER
+SCRIPT = {"triage": TRIAGE, "log_analysis": SEARCHED} | LATER
 
 
 async def test_failed_asset_lookup_keeps_the_report_and_says_so(clean, urls):

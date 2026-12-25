@@ -36,7 +36,7 @@ def model_for(agent: str) -> str:
 
 
 class AnthropicModelClient:
-    """Structured output and a bounded tool loop. The SDK retries twice."""
+    """Structured output and a bounded tool loop. The SDK retries transport errors twice."""
 
     def __init__(self, client: Any = None, timeout: float = TIMEOUT_SECONDS) -> None:
         self._client = client
@@ -117,6 +117,21 @@ class AnthropicModelClient:
         return _Guard(self._timeout, calls)
 
     async def _request(
+        self,
+        agent: str,
+        system: str,
+        messages: list[dict[str, Any]],
+        output: type[BaseModel],
+        tools: list[dict[str, Any]],
+        calls: list[CallRecord],
+    ) -> Any:
+        """Send one request, and once more if the answer could not be held to the schema."""
+        response = await self._send(agent, system, messages, output, tools, calls)
+        if response.stop_reason == "schema_enforcement_failed":
+            response = await self._send(agent, system, messages, output, tools, calls)
+        return response
+
+    async def _send(
         self,
         agent: str,
         system: str,

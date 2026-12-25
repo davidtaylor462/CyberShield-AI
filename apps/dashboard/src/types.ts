@@ -13,6 +13,7 @@ export interface Investigation {
   error: string | null
   created_at: string
   finished_at: string | null
+  simulated: boolean
   alert: {
     rule_name: string
     severity: Severity
@@ -53,6 +54,11 @@ export interface Finding {
   confidence: Level
 }
 
+export interface Rating {
+  level: Level
+  evidence_ids: string[]
+}
+
 export interface Report {
   alert_severity: Severity
   verdict: Verdict
@@ -62,7 +68,11 @@ export interface Report {
     severity: Severity
     criticality: number
     privilege: number
-    ratings: { business_impact: string } | null
+    ratings: {
+      privilege: Rating
+      data_sensitivity: Rating
+      business_impact: string
+    } | null
     uncertainties: string[]
   }
   summary: string

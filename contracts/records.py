@@ -2,9 +2,25 @@
 
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, Field, IPvAnyAddress, JsonValue, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    IPvAnyAddress,
+    JsonValue,
+    field_validator,
+    model_validator,
+)
 
 from contracts.base import Severity
+
+
+def _has_nul(value: object) -> bool:
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, dict):
+        return any(_has_nul(part) for pair in value.items() for part in pair)
+    return isinstance(value, list) and any(_has_nul(item) for item in value)
 
 
 class Alert(BaseModel):
@@ -20,6 +36,21 @@ class Alert(BaseModel):
     source_ip: IPvAnyAddress | None = None
     description: str = Field(max_length=4000)
     raw: dict[str, JsonValue] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_nul(cls, value: object) -> object:
+        if _has_nul(value):  # PostgreSQL cannot store it
+            raise ValueError("text must not contain the NUL character")
+        return value
+
+    @field_validator("occurred_at", mode="before")
+    @classmethod
+    def written_out(cls, value: object) -> object:
+        number = isinstance(value, int | float)
+        if number or (isinstance(value, str) and value.replace(".", "", 1).isdigit()):
+            raise ValueError("use an ISO 8601 date and time with a time zone")
+        return value
 
     @field_validator("user", "host", mode="before")
     @classmethod

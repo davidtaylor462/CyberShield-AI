@@ -87,8 +87,9 @@ Parallel branches write different keys, or keys with a reducer.
 - One wrapper in `agents/common/`, used by every agent.
 - Structured output with `client.messages.parse(output_format=Model)`. The tool loop uses strict tools and validates arguments again with Pydantic.
 - `effort` set explicitly per agent. Model per agent from environment variables, default `claude-opus-5-6` (needs 30-day data retention on the organization).
-- Server-side refusal fallbacks enabled. Security content can trigger safety classifiers, so `refusal`, `max_tokens` and `schema_enforcement_failed` are all handled as agent errors.
+- Server-side refusal fallbacks enabled. Security content can trigger safety classifiers, so `refusal`, `max_tokens` and `schema_enforcement_failed` are all handled as agent errors (the last one after one resend).
 - SDK retries (2) and a 120 s timeout per agent.
+- Log analysis that ran no successful log search is an agent error, whatever the model concluded.
 - Records model, tokens, latency and stop reason for every call.
 - A scripted fake client lets tests run with no API key and no cost.
 

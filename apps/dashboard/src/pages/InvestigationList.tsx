@@ -4,17 +4,27 @@ import { time, words } from '../components/text'
 import { Tone } from '../components/Tone'
 import type { Investigation } from '../types'
 
+const PAGE = 20
+const MOST = 100 // the API's largest page
+
 export function InvestigationList() {
   const [items, setItems] = useState<Investigation[] | null>(null)
   const [scenarios, setScenarios] = useState<string[]>([])
   const [problem, setProblem] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const [more, setMore] = useState(false)
 
   const load = useCallback(
     () =>
-      api<{ items: Investigation[] }>('/investigations')
-        .then((page) => setItems(page.items))
+      api<{ items: Investigation[]; next_cursor: string | null }>(
+        limit === PAGE ? '/investigations' : `/investigations?limit=${limit}`,
+      )
+        .then((page) => {
+          setItems(page.items)
+          setMore(page.next_cursor !== null)
+        })
         .catch((error: ApiError) => setProblem(error.message)),
-    [],
+    [limit],
   )
 
   useEffect(() => {
@@ -72,7 +82,7 @@ export function InvestigationList() {
           <table className="w-full text-left text-sm">
             <thead className="text-muted">
               <tr>
-                {['Alert', 'User', 'Status', 'Verdict', 'Risk', 'Received'].map((head) => (
+                {['Alert', 'Alert severity', 'User', 'Status', 'Verdict', 'Risk', 'Received'].map((head) => (
                   <th key={head} className="pr-4 pb-2 font-medium">
                     {head}
                   </th>
@@ -86,6 +96,10 @@ export function InvestigationList() {
                     <a className="link" href={`#/investigations/${item.id}`}>
                       {words(item.alert.rule_name)}
                     </a>
+                    {item.simulated && <span className="ml-2 text-xs text-muted">simulated</span>}
+                  </td>
+                  <td className="pr-4">
+                    <Tone value={item.alert.severity} />
                   </td>
                   <td className="pr-4">{item.alert.user ?? 'none'}</td>
                   <td className="pr-4">
@@ -103,6 +117,11 @@ export function InvestigationList() {
             </tbody>
           </table>
         </div>
+      )}
+      {more && limit < MOST && (
+        <button className="button mt-4" onClick={() => setLimit(limit + PAGE)}>
+          Show older
+        </button>
       )}
     </main>
   )

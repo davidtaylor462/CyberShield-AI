@@ -82,7 +82,7 @@ async def run_log_analysis(
         call_tool=call_tool,
         max_calls=MAX_TOOL_CALLS,
     )
-    if searches and not any(searches):
+    if not any(searches):
         # A conclusion drawn without having read any log must not count as "nothing found".
         raise AgentFailure("no log search succeeded", result.calls)
     return result, list(collected.values())

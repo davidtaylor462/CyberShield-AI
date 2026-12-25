@@ -49,6 +49,7 @@ SEARCH = {
     "args": {"start": "2026-12-19T00:00:00Z", "end": "2026-12-21T00:00:00Z", "user": "u1"},
 }
 LOGS = EMPTY | {"suspicious_event_ids": []}
+SEARCHED = {"calls": [SEARCH], "output": LOGS}
 INTEL = EMPTY | {"assessments": []}
 CORRELATION = EMPTY | {
     "verdict": "inconclusive",

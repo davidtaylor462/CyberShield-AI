@@ -6,13 +6,14 @@ JSON over HTTP, under `/api`. Every route except health needs `Authorization: Be
 |---|---|---|
 | `GET /health` | liveness and database check | 200 |
 | `POST /alerts` | submit an alert (`Alert` body) and start an investigation | 202 `{alert_id, investigation_id}` |
-| `GET /investigations` | list, newest first, `limit` and `cursor` | 200 |
+| `GET /investigations` | list, newest first, `limit` and `cursor`; each item says whether it is `simulated` | 200 |
 | `GET /investigations/{id}` | status, verdict, risk, per-agent progress | 200 |
 | `GET /investigations/{id}/report` | findings, evidence, timeline, uncertainties, next steps, downgrades, usage | 200, or 409 while running |
 | `POST /investigations/{id}/rerun` | investigate the same alert again | 202 |
 
 - A repeated `(source, external_id)` returns 200 with the existing investigation.
 - Errors: `{"error": {"code": "...", "message": "..."}}` with 401, 404, 409, 413 (body over 64 KB), 422, 429.
+- An alert's `occurred_at` is an ISO 8601 string with a time zone, not a number. No text may contain the NUL character.
 - Rate limit on `POST`: 10 per minute, in process. At most 2 investigations run at once; the rest wait as `queued`.
 - The dashboard polls every 2 seconds while an investigation runs.
 

@@ -6,6 +6,7 @@ import { Tone } from '../components/Tone'
 import type { Detail, Report } from '../types'
 
 const POLL_MS = 2000
+const AGENTS = ['triage', 'log_analysis', 'threat_intelligence', 'correlation', 'risk']
 
 export function InvestigationDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<Detail | null>(null)
@@ -88,15 +89,18 @@ export function InvestigationDetail({ id }: { id: string }) {
               The investigation failed. {detail.error}
             </p>
           )}
-          {detail.agents.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Agent progress">
-              {detail.agents.map((agent) => (
-                <li key={agent.agent} className="rounded-md bg-base-800 px-3 py-1">
-                  {label(agent.agent)}: {agent.error ? 'failed' : 'done'}
+          <ul className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Agent progress">
+            {AGENTS.map((name) => {
+              const run = detail.agents.find((agent) => agent.agent === name)
+              const running = detail.status === 'queued' || detail.status === 'running'
+              const absent = running ? 'waiting' : 'no model call'
+              return (
+                <li key={name} className="rounded-md bg-base-800 px-3 py-1">
+                  {label(name)}: {run ? (run.error ? 'failed' : 'done') : absent}
                 </li>
-              ))}
-            </ul>
-          )}
+              )
+            })}
+          </ul>
           {report && <ReportView report={report} />}
         </>
       )}

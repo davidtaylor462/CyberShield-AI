@@ -14,7 +14,7 @@ erDiagram
 | Table | Columns | Notes |
 |---|---|---|
 | `alerts` | id, source, external_id, severity, occurred_at, received_at, payload jsonb | unique (source, external_id) |
-| `investigations` | id, alert_id, status, verdict, confidence, risk_score, severity, error, created_at, finished_at | status: queued, running, completed, completed_partial, failed |
+| `investigations` | id, alert_id, status, verdict, confidence, risk_score, severity, error, created_at, finished_at, resumable | resumable is false for evaluation runs; status: queued, running, completed, completed_partial, failed |
 | `evidence` | investigation_id, id, kind, category, observed_at, summary, data jsonb | key (investigation_id, id) |
 | `findings` | id, investigation_id, agent, statement, basis, confidence, evidence_ids text[] | |
 | `agent_runs` | id, investigation_id, agent, model, input_tokens, output_tokens, latency_ms, stop_reason, error, started_at | cost is derived from tokens |

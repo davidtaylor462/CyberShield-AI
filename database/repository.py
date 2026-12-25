@@ -34,17 +34,23 @@ async def audit(
     )
 
 
-async def create_investigation(session: AsyncSession, alert_id: uuid.UUID) -> uuid.UUID:
+async def create_investigation(
+    session: AsyncSession, alert_id: uuid.UUID, resumable: bool = True
+) -> uuid.UUID:
     investigation_id = uuid.uuid4()
     await session.execute(
-        text("INSERT INTO investigations (id, alert_id) VALUES (:id, :alert)"),
-        {"id": investigation_id, "alert": alert_id},
+        text(
+            "INSERT INTO investigations (id, alert_id, resumable) VALUES (:id, :alert, :resumable)"
+        ),
+        {"id": investigation_id, "alert": alert_id, "resumable": resumable},
     )
     await audit(session, "investigation.created", "investigation", str(investigation_id))
     return investigation_id
 
 
-async def create_alert(session: AsyncSession, alert: Alert) -> tuple[uuid.UUID, uuid.UUID, bool]:
+async def create_alert(
+    session: AsyncSession, alert: Alert, resumable: bool = True
+) -> tuple[uuid.UUID, uuid.UUID, bool]:
     """Store an alert once. Return (alert id, investigation id, created)."""
     alert_id = uuid.uuid4()
     inserted = await session.execute(
@@ -63,7 +69,7 @@ async def create_alert(session: AsyncSession, alert: Alert) -> tuple[uuid.UUID, 
         },
     )
     if inserted.first():
-        return alert_id, await create_investigation(session, alert_id), True
+        return alert_id, await create_investigation(session, alert_id, resumable), True
     existing = (
         await session.execute(
             text(
@@ -85,7 +91,9 @@ async def upsert_log_events(session: AsyncSession, events: list[LogEvent]) -> No
                 "(id, occurred_at, category, user_name, host, source_ip, message, data) "
                 "VALUES (:id, :occurred_at, :category, :user, :host, :ip, :message, "
                 "CAST(:data AS jsonb)) ON CONFLICT (id) DO UPDATE SET "
-                "occurred_at = EXCLUDED.occurred_at, message = EXCLUDED.message, "
+                "occurred_at = EXCLUDED.occurred_at, category = EXCLUDED.category, "
+                "user_name = EXCLUDED.user_name, host = EXCLUDED.host, "
+                "source_ip = EXCLUDED.source_ip, message = EXCLUDED.message, "
                 "data = EXCLUDED.data"
             ),
             {
@@ -165,7 +173,7 @@ async def unfinished_investigations(session: AsyncSession) -> list[uuid.UUID]:
     result = await session.execute(
         text(
             "SELECT id FROM investigations WHERE status IN ('queued', 'running') "
-            "ORDER BY created_at"
+            "AND resumable ORDER BY created_at"
         )
     )
     return list(result.scalars())
@@ -188,7 +196,9 @@ async def record_runs(
 
 INVESTIGATION_COLUMNS = (
     "SELECT i.id, i.status, i.verdict, i.confidence, i.risk_score, i.severity, i.error, "
-    "i.created_at, i.finished_at, a.payload AS alert "
+    "i.created_at, i.finished_at, a.payload AS alert, "
+    "EXISTS (SELECT 1 FROM agent_runs r WHERE r.investigation_id = i.id "
+    "AND r.model = 'simulated') AS simulated "
     "FROM investigations i JOIN alerts a ON a.id = i.alert_id "
 )
 

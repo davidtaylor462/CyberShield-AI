@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Finding, Report } from '../types'
 import { label, time, words } from './text'
 
@@ -32,6 +32,12 @@ function Bullets({ title, items }: { title: string; items: string[] }) {
 export function ReportView({ report }: { report: Report }) {
   const [picked, setPicked] = useState<string | null>(null)
   const evidence = report.evidence.find((item) => item.id === picked)
+  const panel = useRef<HTMLElement>(null)
+  // On a narrow screen the panel is below the report.
+  useEffect(() => {
+    if (picked) panel.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [picked])
+  const ratings = report.risk.ratings
   const cite = (id: string) => (
     <Cite key={id} id={id} selected={id === picked} onPick={() => setPicked(id)} />
   )
@@ -56,8 +62,26 @@ export function ReportView({ report }: { report: Report }) {
     <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-8">
         <p className="max-w-prose text-lg">{report.summary}</p>
-        {report.risk.ratings && (
-          <p className="max-w-prose">{report.risk.ratings.business_impact}</p>
+        {ratings && (
+          <section>
+            <h2 className="heading">Business impact</h2>
+            <p className="max-w-prose">{ratings.business_impact}</p>
+            <ul className="mt-3 space-y-1 text-sm">
+              {(
+                [
+                  ['Privilege', ratings.privilege],
+                  ['Data sensitivity', ratings.data_sensitivity],
+                ] as const
+              ).map(([name, rating]) => (
+                <li key={name} className="flex flex-wrap items-center gap-2">
+                  <span>
+                    {name}: {rating.level}
+                  </span>
+                  {rating.evidence_ids.map(cite)}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <Bullets title="Corrections made by the rules" items={report.downgrades} />
         <section>
@@ -96,7 +120,11 @@ export function ReportView({ report }: { report: Report }) {
       <aside className="self-start lg:sticky lg:top-4">
         <h2 className="heading">Evidence</h2>
         {evidence ? (
-          <section aria-label="Selected evidence" className="rounded-md bg-base-800 p-4">
+          <section
+            ref={panel}
+            aria-label="Selected evidence"
+            className="rounded-md bg-base-800 p-4"
+          >
             <p className="text-sm text-muted">
               {words(evidence.kind)}, {words(evidence.category)}, {time(evidence.observed_at)}
             </p>

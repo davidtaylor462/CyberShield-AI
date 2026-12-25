@@ -9,6 +9,7 @@ export const investigation: Detail = {
   risk_score: 50,
   severity: 'high',
   error: null,
+  simulated: false,
   created_at: '2026-12-20T10:00:00Z',
   finished_at: '2026-12-20T10:01:00Z',
   alert: {

@@ -1,6 +1,7 @@
 """Run every scenario several times and write a results table.
 
 `python -m evaluation.run --runs 3` calls the Claude API and costs money.
+`--scenario NAME` runs one scenario.
 `--fake` uses the scripted answers: it checks the pipeline, not the agents.
 """
 
@@ -35,7 +36,7 @@ HEADER = (
 )
 
 
-async def evaluate(runs: int, fake: bool) -> bool:
+async def evaluate(runs: int, fake: bool, names: tuple[str, ...] = scenarios.NAMES) -> bool:
     settings = Settings()  # type: ignore[call-arg]
     model: ModelClient = FakeModelClient.from_scenarios() if fake else AnthropicModelClient()
     engine = make_engine(settings.database_url)
@@ -46,7 +47,7 @@ async def evaluate(runs: int, fake: bool) -> bool:
             McpToolClient(settings.tools_database_url) as tools,
         ):
             runner = Runner(engine, build_graph(Deps(model, tools, recorder(engine)), saver))
-            for name in scenarios.NAMES:
+            for name in names:
                 for number in range(1, runs + 1):
                     row, ok = await _one(engine, runner, name, number)
                     rows.append(row)
@@ -71,7 +72,7 @@ async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> t
     )
     async with AsyncSession(engine) as session, session.begin():
         await scenarios.seed(session, scenario)
-        _, investigation_id, _ = await repository.create_alert(session, alert)
+        _, investigation_id, _ = await repository.create_alert(session, alert, resumable=False)
 
     started = time.monotonic()
     runner.start(investigation_id)
@@ -106,8 +107,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--fake", action="store_true")
+    parser.add_argument("--scenario", choices=scenarios.NAMES, help="run only this one")
     args = parser.parse_args()
-    sys.exit(0 if asyncio.run(evaluate(args.runs, args.fake)) else 1)
+    names = (args.scenario,) if args.scenario else scenarios.NAMES
+    sys.exit(0 if asyncio.run(evaluate(args.runs, args.fake, names)) else 1)
 
 
 if __name__ == "__main__":

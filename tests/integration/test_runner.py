@@ -5,10 +5,10 @@ from agents.common.anthropic_client import AnthropicModelClient
 from agents.common.client import AgentFailure
 from agents.common.fake_client import FakeModelClient
 from tests.conftest import TOKEN, client_for, plain
-from tests.factories import LATER, LOGS, TRIAGE, alert
+from tests.factories import LATER, SEARCHED, TRIAGE, alert
 
 BODY = alert().model_dump(mode="json")
-SCRIPT = {"triage": TRIAGE, "log_analysis": LOGS} | LATER
+SCRIPT = {"triage": TRIAGE, "log_analysis": SEARCHED} | LATER
 
 
 def rows(urls, sql):

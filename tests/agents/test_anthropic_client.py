@@ -85,9 +85,9 @@ async def test_model_can_be_overridden_per_agent(monkeypatch):
 @pytest.mark.parametrize("stop", ["refusal", "max_tokens", "schema_enforcement_failed"])
 async def test_bad_stop_reason_is_agent_failure(stop):
     with pytest.raises(AgentFailure) as failure:
-        await structured(Stub(response(stop, [text("{")])))
+        await structured(Stub(response(stop, [text("{")]), response(stop, [text("{")])))
     assert stop in failure.value.reason
-    assert failure.value.calls[0].stop_reason == stop
+    assert failure.value.calls[-1].stop_reason == stop
 
 
 async def test_invalid_json_is_agent_failure():
