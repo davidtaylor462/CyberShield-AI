@@ -1,0 +1,93 @@
+# Architecture
+
+## Milestone 1
+
+```mermaid
+flowchart LR
+    U[Analyst] --> D[React dashboard]
+    S[Scenario script<br/>simulated SIEM] --> API
+    D --> API[FastAPI]
+    API --> R[Investigation runner<br/>in-process task]
+    R --> G[LangGraph graph]
+    G --> C[Claude API]
+    G --> L[Logs MCP]
+    G --> T[Threat intel MCP<br/>mock provider]
+    G --> A[Assets MCP]
+    API --> P[(PostgreSQL)]
+    G --> P
+    L --> P
+    A --> P
+```
+
+## Investigation workflow
+
+```mermaid
+flowchart TD
+    I[Ingest and validate alert] --> TR[Triage]
+    TR --> LA[Log analysis]
+    TR --> TI[Threat intelligence]
+    LA --> CO[Correlation]
+    TI --> CO
+    CO --> V[Validate citations<br/>and verdict rules]
+    V --> RS[Risk assessment]
+    RS --> RP[Report]
+```
+
+Triage never ends an investigation early in milestone 1. A wrong early dismissal is the costliest mistake, and the false-positive scenario needs the full path.
+
+## Target (later milestones)
+
+```mermaid
+flowchart TD
+    W[Wazuh and other sources] --> K[Kafka] --> API[FastAPI] --> G[LangGraph supervisor]
+    G --> TR[Triage] --> INV[Parallel investigation:<br/>threat intel, logs, hunting]
+    INV --> CO[Correlation and MITRE mapping] --> RS[Risk] --> RP[Response planning]
+    RP --> H{Human approval}
+    H -- approved --> EX[Typed playbook executor] --> VE[Verification] --> REP[Report]
+    H -- rejected --> ALT[Alternative recommendation] --> REP
+```
+
+## Boundaries
+
+| Unit | Does | Depends on |
+|---|---|---|
+| `apps/api` | HTTP, auth, validation, starting investigations | `orchestration`, database |
+| `orchestration` | Graph, state, routing, checkpoints | `agents` |
+| `agents/*` | One prompt, one typed input and output each | model client, tool client |
+| `mcp_servers/*` | Typed, read-only tools | database or fixtures |
+| `intelligence` | Citation validation, verdict rules, risk formula | nothing (pure functions) |
+
+Agents never import each other. They communicate only through the state.
+
+## Runtime
+
+- Docker Compose: `postgres` (the `pgvector` image, so memory needs no swap later), `api`, `dashboard`. MCP servers run as stdio child processes of `api`, started for each tool call so a hung or crashed one cannot affect later calls.
+- An investigation runs as an asyncio task. LangGraph checkpoints in PostgreSQL let the API resume unfinished investigations at startup. A queue arrives with Kafka.
+
+## Technology
+
+Latest releases seen on 2026-12-24; exact versions are pinned by the lock files at scaffold time, after an install and smoke test.
+
+Python 3.12, `uv`, FastAPI 0.168, Pydantic 2.14, `anthropic` 2.25, LangGraph 1.3, `langgraph-checkpoint-postgres` 3.3, `mcp` 2.4, SQLAlchemy 2.1, Alembic 1.20, psycopg 3.3, pytest 9.2, ruff, mypy. React 19, Vite 8, TypeScript, Tailwind 4, Vitest.
+
+To verify at scaffold: the `mcp` 2.x server and client API, and whether the dashboard toolchain supports TypeScript 7 (otherwise pin the previous major).
+
+## Repository structure
+
+The layout from the master specification. Directories are created when first used.
+
+```text
+apps/api/            apps/dashboard/
+agents/              alert_triage, log_analysis, threat_intelligence, attack_correlation, risk_assessment
+orchestration/       graph.py, state.py, runner.py, checkpoints.py
+mcp_servers/         logs, threat_intelligence, assets
+contracts/           shared Pydantic types
+database/            migrations and queries
+intelligence/        evidence, correlation, risk_engine, report
+infrastructure/      docker
+evaluation/          datasets (the scenarios), evaluators
+tests/               unit, integration, agents, end_to_end
+docs/
+```
+
+One `pyproject.toml` for all Python code. The shared Claude client lives in `agents/common/`.

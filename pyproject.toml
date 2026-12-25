@@ -1,0 +1,60 @@
+[project]
+name = "cybershield-ai"
+version = "0.1.0"
+description = "Multi-agent security alert investigation"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "anthropic>=2.25.0",
+    "fastapi>=0.168.4",
+    "httpx>=0.29.0",
+    "langchain-core>=1.9.6",
+    "langgraph>=1.3.6",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "mcp>=2.4.1",
+    "psycopg-pool>=3.3.4",
+    "psycopg[binary,pool]>=3.3.11",
+    "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["apps/dashboard", ".superpowers", "docs", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+explicit_package_bases = true
+files = ["database", "apps/api", "contracts", "intelligence", "evaluation", "agents", "mcp_servers", "orchestration"]
+
+[dependency-groups]
+dev = [
+    "asgi-lifespan>=2.1.0",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]

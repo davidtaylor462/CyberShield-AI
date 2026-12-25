@@ -1,0 +1,268 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-48213",
+    "rule_name": "unfamiliar_location_login",
+    "severity": "medium",
+    "occurred_at": "2026-12-20T02:14:09Z",
+    "user": "mreyes",
+    "host": "fs-finance-02",
+    "source_ip": "198.51.100.23",
+    "description": "Successful login for mreyes from a location not seen before."
+  },
+  "log_events": [
+    {
+      "id": "evt-1001",
+      "occurred_at": "2026-12-19T09:02:11Z",
+      "category": "authentication",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "192.0.2.10",
+      "message": "Login succeeded from the office network.",
+      "data": {
+        "mfa": "passed"
+      }
+    },
+    {
+      "id": "evt-1002",
+      "occurred_at": "2026-12-20T02:09:40Z",
+      "category": "authentication",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "198.51.100.23",
+      "message": "Login failed: wrong password.",
+      "data": {
+        "attempt": 1
+      }
+    },
+    {
+      "id": "evt-1003",
+      "occurred_at": "2026-12-20T02:11:02Z",
+      "category": "authentication",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "198.51.100.23",
+      "message": "Login failed: wrong password.",
+      "data": {
+        "attempt": 2
+      }
+    },
+    {
+      "id": "evt-1004",
+      "occurred_at": "2026-12-20T02:14:09Z",
+      "category": "authentication",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "198.51.100.23",
+      "message": "Login succeeded. MFA not prompted: legacy protocol used.",
+      "data": {
+        "mfa": "not_prompted"
+      }
+    },
+    {
+      "id": "evt-1005",
+      "occurred_at": "2026-12-20T02:19:31Z",
+      "category": "file_access",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "198.51.100.23",
+      "message": "Read 412 files from the payroll share in four minutes.",
+      "data": {
+        "files": 412
+      }
+    },
+    {
+      "id": "evt-1006",
+      "occurred_at": "2026-12-20T02:27:55Z",
+      "category": "network",
+      "user": "mreyes",
+      "host": "fs-finance-02",
+      "source_ip": "198.51.100.23",
+      "message": "Outbound transfer of 1.8 GB to an external address.",
+      "data": {
+        "bytes": 1932735283
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "mreyes",
+      "type": "user",
+      "owner": "mreyes",
+      "criticality": 3,
+      "privilege": 1
+    },
+    {
+      "name": "fs-finance-02",
+      "type": "host",
+      "owner": "finance-it",
+      "criticality": 4,
+      "privilege": 0
+    }
+  ],
+  "reputations": [
+    {
+      "indicator": "198.51.100.23",
+      "provider": "local-mock",
+      "score": 78,
+      "labels": [
+        "credential-stuffing"
+      ],
+      "last_seen": "2026-12-18T00:00:00Z"
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "malicious",
+      "suspicious"
+    ],
+    "min_severity": "high"
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "account_access",
+      "initial_severity": "high",
+      "questions": [
+        "Was the login made by the account owner?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-12-15T00:00:00Z",
+            "end": "2026-12-21T00:00:00Z",
+            "user": "mreyes"
+          }
+        },
+        {
+          "tool": "get_asset",
+          "args": {
+            "name": "mreyes"
+          }
+        },
+        {
+          "tool": "get_asset",
+          "args": {
+            "name": "fs-finance-02"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "Two failed logins were followed by a success without MFA.",
+            "basis": "observed",
+            "evidence_ids": [
+              "@log_event:evt-1002",
+              "@log_event:evt-1003",
+              "@log_event:evt-1004"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": [
+          "@log_event:evt-1004",
+          "@log_event:evt-1005",
+          "@log_event:evt-1006"
+        ]
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": [
+        {
+          "indicator": "198.51.100.23",
+          "assessment": "suspicious",
+          "rationale": "The address is reported for credential stuffing."
+        }
+      ]
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "The account was accessed from a new address without MFA.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-1004"
+          ],
+          "confidence": "high"
+        },
+        {
+          "statement": "412 payroll files were read within minutes of the login.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-1005"
+          ],
+          "confidence": "high"
+        },
+        {
+          "statement": "Data was then sent to an external address.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-1006"
+          ],
+          "confidence": "high"
+        },
+        {
+          "statement": "The password was probably obtained before the attack.",
+          "basis": "inferred",
+          "evidence_ids": [
+            "@log_event:evt-1002"
+          ],
+          "confidence": "medium"
+        }
+      ],
+      "uncertainties": [
+        "The content of the outbound transfer is unknown."
+      ],
+      "next_steps": [
+        "Revoke the account's sessions.",
+        "Reset the password and require MFA.",
+        "Check where the transfer went."
+      ],
+      "verdict": "malicious",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-1002",
+        "@log_event:evt-1003",
+        "@log_event:evt-1004",
+        "@log_event:evt-1005",
+        "@log_event:evt-1006"
+      ],
+      "summary": "Likely account takeover followed by bulk reading of payroll files and an outbound transfer.",
+      "affected_users": [
+        "mreyes"
+      ],
+      "affected_hosts": [
+        "fs-finance-02"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "medium",
+        "evidence_ids": [
+          "@asset:mreyes"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "high",
+        "evidence_ids": [
+          "@asset:fs-finance-02"
+        ]
+      },
+      "business_impact": "Payroll data may have left the company."
+    }
+  }
+}

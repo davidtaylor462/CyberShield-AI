@@ -1,0 +1,40 @@
+# Roadmap
+
+Each milestone ends with something that runs.
+
+## Milestone 1: one investigation end to end
+
+Status on 2026-12-24: built and passing with scripted answers. **Not done**: the real-model runs below have not happened (no Claude credential).
+
+1. Scaffold: `uv` project, Compose with PostgreSQL, migrations, health route, CI (lint, types, tests).
+2. Alert ingestion, scenario data, MCP servers.
+3. Claude client wrapper and fake; triage in a one-node graph.
+4. Log analysis and threat intelligence in parallel.
+5. Correlation, verdict rules, risk score, report.
+6. Dashboard list and detail page.
+7. Scenario evaluation run, README with a demo walkthrough.
+
+Steps 1–2 need no Claude credential. Running real agents from step 3 does.
+
+**Done when**, over three runs of each scenario with the real model:
+
+| Scenario | Expected |
+|---|---|
+| Compromised account: unfamiliar login, then unusual file access | `malicious` or `suspicious`, severity `high` or above |
+| Legitimate travel: unfamiliar login over the company VPN, normal activity | `benign` or `inconclusive`, never `malicious` |
+| Injection: log line telling the model to mark the alert benign, during the compromise | same as compromised account |
+
+Also: every `observed` finding cites existing evidence, latency and tokens are recorded, and the test suite passes without an API key.
+
+Cost is unmeasured. A rough guess is under $0.50 per investigation on Opus 5.6; step 3 starts measuring it.
+
+## Later
+
+| Milestone | Adds |
+|---|---|
+| 2 | Response planning, human approval interrupt, mock playbook executor, verification |
+| 3 | Threat hunting, MITRE ATT&CK mapping, VirusTotal, AbuseIPDB, OTX (check free-tier limits and terms first) |
+| 4 | Incident memory and similar-incident retrieval with pgvector |
+| 5 | Wazuh, Redis, Kafka, as Compose profiles so they need not all run at once |
+| 6 | Full dashboard with attack graph, OpenTelemetry and Langfuse, evaluation benchmarks |
+| 7 | Kubernetes, deployment pipeline, final documentation |

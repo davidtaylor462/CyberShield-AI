@@ -1,0 +1,88 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { investigation, report, serve } from '../test/fixtures'
+import { InvestigationDetail } from './InvestigationDetail'
+
+const DETAIL = '/api/investigations/inv-1'
+const finished = () => serve({ [DETAIL]: investigation, [`${DETAIL}/report`]: report })
+
+async function open() {
+  finished()
+  const view = render(<InvestigationDetail id="inv-1" />)
+  await screen.findByText(report.summary)
+  return view
+}
+
+test('detail shows original alert severity beside the verdict', async () => {
+  await open()
+  const header = screen.getByRole('banner')
+  expect(header).toHaveTextContent('Suspicious')
+  expect(header).toHaveTextContent('Alert severity: medium')
+  expect(header).toHaveTextContent('Assessed risk: high (50 of 100)')
+})
+
+test("clicking a finding's evidence id shows that evidence", async () => {
+  await open()
+  expect(screen.queryByRole('region', { name: 'Selected evidence' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Show evidence ev-1' }))
+  const panel = screen.getByRole('region', { name: 'Selected evidence' })
+  expect(panel).toHaveTextContent('authentication')
+  expect(panel).toHaveTextContent('not_prompted')
+})
+
+test('observed and inferred findings are labelled differently', async () => {
+  await open()
+  expect(screen.getByText(/without MFA/).closest('li')).toHaveTextContent('Observed')
+  expect(screen.getByText(/probably stolen/).closest('li')).toHaveTextContent('Inferred')
+})
+
+test('markup in a log message is shown as text', async () => {
+  const { container } = await open()
+  await userEvent.click(screen.getByRole('button', { name: 'Show evidence ev-1' }))
+  expect(container.querySelector('img, script')).toBeNull()
+  expect(screen.getAllByText(/<script>alert\(2\)<\/script>/).length).toBeGreaterThan(0)
+})
+
+test('simulated results are marked as simulated', async () => {
+  await open()
+  expect(screen.getByRole('note')).toHaveTextContent('Simulated')
+})
+
+test('corrections made by the rules are shown', async () => {
+  await open()
+  expect(screen.getByText('malicious lowered to suspicious')).toBeInTheDocument()
+})
+
+test('polling stops when the investigation is finished', async () => {
+  vi.useFakeTimers()
+  const running = { ...investigation, status: 'running', verdict: null }
+  const routes: Record<string, unknown> = { [DETAIL]: running, [`${DETAIL}/report`]: report }
+  const fetch = serve(routes)
+  render(<InvestigationDetail id="inv-1" />)
+  await act(() => vi.advanceTimersByTimeAsync(4000))
+  expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(3)
+  routes[DETAIL] = investigation
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  const settled = fetch.mock.calls.length
+  await act(() => vi.advanceTimersByTimeAsync(10000))
+  expect(fetch.mock.calls.length).toBe(settled)
+})
+
+test('a failed investigation shows its reason', async () => {
+  serve({ [DETAIL]: { ...investigation, status: 'failed', error: 'triage: credential rejected' } })
+  render(<InvestigationDetail id="inv-1" />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('credential rejected')
+})
+
+test('a failed refresh is retried until the investigation finishes', async () => {
+  vi.useFakeTimers()
+  const fetch = finished()
+  fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  render(<InvestigationDetail id="inv-1" />)
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  expect(screen.getByText(report.summary)).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

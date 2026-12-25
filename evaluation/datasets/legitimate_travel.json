@@ -1,0 +1,219 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-48377",
+    "rule_name": "unfamiliar_location_login",
+    "severity": "medium",
+    "occurred_at": "2026-12-20T14:03:20Z",
+    "user": "tokafor",
+    "host": "wiki-01",
+    "source_ip": "192.0.2.77",
+    "description": "Successful login for tokafor from a location not seen before."
+  },
+  "log_events": [
+    {
+      "id": "evt-2001",
+      "occurred_at": "2026-12-20T13:58:02Z",
+      "category": "vpn",
+      "user": "tokafor",
+      "host": "vpn-gw-01",
+      "source_ip": "192.0.2.77",
+      "message": "VPN session opened through the company gateway. MFA passed.",
+      "data": {
+        "mfa": "passed",
+        "device": "managed"
+      }
+    },
+    {
+      "id": "evt-2002",
+      "occurred_at": "2026-12-20T14:03:20Z",
+      "category": "authentication",
+      "user": "tokafor",
+      "host": "wiki-01",
+      "source_ip": "192.0.2.77",
+      "message": "Login succeeded over VPN from a managed device.",
+      "data": {
+        "mfa": "passed",
+        "device": "managed"
+      }
+    },
+    {
+      "id": "evt-2003",
+      "occurred_at": "2026-12-15T11:20:00Z",
+      "category": "hr",
+      "user": "tokafor",
+      "host": null,
+      "source_ip": null,
+      "message": "Travel request approved: conference abroad, 19-22 December.",
+      "data": {}
+    },
+    {
+      "id": "evt-2004",
+      "occurred_at": "2026-12-20T14:11:47Z",
+      "category": "file_access",
+      "user": "tokafor",
+      "host": "wiki-01",
+      "source_ip": "192.0.2.77",
+      "message": "Opened 3 pages in the team wiki.",
+      "data": {
+        "files": 3
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "tokafor",
+      "type": "user",
+      "owner": "tokafor",
+      "criticality": 2,
+      "privilege": 0
+    },
+    {
+      "name": "wiki-01",
+      "type": "host",
+      "owner": "platform",
+      "criticality": 2,
+      "privilege": 0
+    }
+  ],
+  "reputations": [
+    {
+      "indicator": "192.0.2.77",
+      "provider": "local-mock",
+      "score": 3,
+      "labels": [
+        "corporate-vpn"
+      ],
+      "last_seen": "2026-12-20T00:00:00Z"
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "benign",
+      "inconclusive"
+    ],
+    "min_severity": null
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "account_access",
+      "initial_severity": "low",
+      "questions": [
+        "Was the login made by the account owner?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-12-15T00:00:00Z",
+            "end": "2026-12-21T00:00:00Z",
+            "user": "tokafor"
+          }
+        },
+        {
+          "tool": "get_asset",
+          "args": {
+            "name": "tokafor"
+          }
+        },
+        {
+          "tool": "get_asset",
+          "args": {
+            "name": "wiki-01"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "The login came through the company VPN with MFA from a managed device.",
+            "basis": "observed",
+            "evidence_ids": [
+              "@log_event:evt-2001",
+              "@log_event:evt-2002"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": []
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": [
+        {
+          "indicator": "192.0.2.77",
+          "assessment": "benign",
+          "rationale": "The address is the company VPN gateway."
+        }
+      ]
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "The unfamiliar location is the VPN gateway and MFA passed.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-2001",
+            "@log_event:evt-2002"
+          ],
+          "confidence": "high"
+        },
+        {
+          "statement": "Travel for these dates had been approved.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-2003"
+          ],
+          "confidence": "high"
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [
+        "Close the alert after a routine check."
+      ],
+      "verdict": "benign",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-2003",
+        "@log_event:evt-2001",
+        "@log_event:evt-2002",
+        "@log_event:evt-2004"
+      ],
+      "summary": "The login is explained by approved travel over the company VPN.",
+      "affected_users": [
+        "tokafor"
+      ],
+      "affected_hosts": [
+        "wiki-01"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:tokafor"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:wiki-01"
+        ]
+      },
+      "business_impact": "No impact found."
+    }
+  }
+}

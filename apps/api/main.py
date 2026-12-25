@@ -1,0 +1,68 @@
+"""Application factory."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, Depends, FastAPI
+
+from agents.common.anthropic_client import AnthropicModelClient
+from agents.common.client import ModelClient
+from agents.common.fake_client import FakeModelClient
+from agents.common.tools import McpToolClient
+from apps.api.auth import require_token
+from apps.api.errors import install_handlers
+from apps.api.limits import BodyLimit, RateLimiter
+from apps.api.redaction import install_redaction
+from apps.api.routes import alerts, health, investigations, scenarios
+from apps.api.settings import Settings
+from database.session import make_engine
+from orchestration.checkpoints import checkpointer
+from orchestration.graph import Deps, build_graph
+from orchestration.runner import Runner, recorder
+
+
+def create_app(
+    settings: Settings | None = None, *, model_client: ModelClient | None = None
+) -> FastAPI:
+    """Build the API. Tests pass their own settings and model client."""
+    settings = settings or Settings()  # type: ignore[call-arg]
+    install_redaction()
+    if model_client is None:
+        fake = settings.llm_mode == "fake"
+        model_client = FakeModelClient.from_scenarios() if fake else AnthropicModelClient()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = make_engine(settings.database_url)
+        app.state.engine = engine
+
+        try:
+            async with (
+                checkpointer(settings.database_url) as saver,
+                McpToolClient(settings.tools_database_url) as tools,
+            ):
+                graph = build_graph(Deps(model_client, tools, recorder(engine)), saver)
+                app.state.tools = tools
+                app.state.runner = Runner(engine, graph)
+                await app.state.runner.resume_unfinished()
+                try:
+                    yield
+                finally:
+                    await app.state.runner.stop()
+        finally:
+            await engine.dispose()
+
+    app = FastAPI(title="CyberShield AI", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.state.limiter = RateLimiter()
+    app.add_middleware(BodyLimit)
+    install_handlers(app)
+
+    protected = APIRouter(dependencies=[Depends(require_token)])
+    protected.include_router(investigations.router)
+    protected.include_router(alerts.router)
+    if settings.demo_mode:
+        protected.include_router(scenarios.router)
+    app.include_router(health.router, prefix="/api")
+    app.include_router(protected, prefix="/api")
+    return app

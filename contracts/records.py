@@ -1,0 +1,67 @@
+"""Data that enters the system: alerts, telemetry, assets and reputation."""
+
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, Field, IPvAnyAddress, JsonValue, field_validator
+
+from contracts.base import Severity
+
+
+class Alert(BaseModel):
+    """A security alert as submitted. All of it is untrusted."""
+
+    source: str = Field(min_length=1, max_length=100)
+    external_id: str = Field(min_length=1, max_length=200)
+    rule_name: str = Field(min_length=1, max_length=200)
+    severity: Severity
+    occurred_at: AwareDatetime
+    user: str | None = Field(default=None, max_length=200)
+    host: str | None = Field(default=None, max_length=200)
+    source_ip: IPvAnyAddress | None = None
+    description: str = Field(max_length=4000)
+    raw: dict[str, JsonValue] = Field(default_factory=dict)
+
+    @field_validator("user", "host", mode="before")
+    @classmethod
+    def blank_is_absent(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class LogEvent(BaseModel):
+    """One telemetry record."""
+
+    id: str
+    occurred_at: AwareDatetime
+    category: str
+    user: str | None = None
+    host: str | None = None
+    source_ip: IPvAnyAddress | None = None
+    message: str = Field(max_length=2000)
+    data: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class AssetRecord(BaseModel):
+    """A user or host from the inventory."""
+
+    name: str
+    type: Literal["user", "host"]
+    owner: str | None = None
+    criticality: int = Field(ge=1, le=4)
+    privilege: int = Field(ge=0, le=2)
+
+
+class Reputation(BaseModel):
+    """What a threat-intelligence provider says about an indicator."""
+
+    indicator: str
+    provider: str
+    score: int = Field(ge=0, le=100)
+    labels: list[str] = Field(default_factory=list)
+    last_seen: AwareDatetime | None = None
+
+
+class Indicator(BaseModel):
+    """Something that can be looked up."""
+
+    kind: Literal["ip", "domain", "hash"]
+    value: str

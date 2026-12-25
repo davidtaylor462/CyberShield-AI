@@ -1,0 +1,46 @@
+"""Pass or fail for one investigation report."""
+
+from contracts import SEVERITY_ORDER
+from evaluation.scenarios import Expectation
+from intelligence.report import Report
+
+# USD per million input and output tokens.
+PRICES = {
+    "claude-opus-5-6": (4.0, 20.0),
+    "claude-sonnet-5-6": (2.0, 10.0),
+    "claude-opus-4-8": (5.0, 25.0),  # may serve a refused request through fallbacks
+    "simulated": (0.0, 0.0),
+}
+
+
+def check(report: Report, expect: Expectation) -> list[str]:
+    """Return what is wrong with the report; empty means it passes."""
+    failures = []
+    if report.verdict not in expect.verdicts:
+        failures.append(
+            f"verdict {report.verdict}, expected {' or '.join(sorted(expect.verdicts))}"
+        )
+    order = SEVERITY_ORDER.index
+    if expect.min_severity and order(report.risk.severity) < order(expect.min_severity):
+        failures.append(f"severity {report.risk.severity}, expected {expect.min_severity} or above")
+    known = {item.id for item in report.evidence}
+    for finding in report.findings:
+        cited = set(finding.evidence_ids)
+        if finding.basis == "observed" and (not cited or not cited <= known):
+            failures.append(f"observed finding without existing evidence: {finding.statement}")
+    usage = report.usage
+    measured = usage.input_tokens and usage.output_tokens and usage.latency_ms
+    if not usage.calls or not (report.simulated or measured):
+        failures.append("usage (tokens and latency) was not recorded")
+    return failures
+
+
+def cost_usd(by_model: dict[str, dict[str, int]]) -> float | None:
+    """None when a model has no known price."""
+    if any(model not in PRICES for model in by_model):
+        return None
+    return sum(
+        (tokens["input_tokens"] * PRICES[model][0] + tokens["output_tokens"] * PRICES[model][1])
+        / 1_000_000
+        for model, tokens in by_model.items()
+    )

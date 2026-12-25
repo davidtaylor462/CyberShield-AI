@@ -1,0 +1,114 @@
+"""Run every scenario several times and write a results table.
+
+`python -m evaluation.run --runs 3` calls the Claude API and costs money.
+`--fake` uses the scripted answers: it checks the pipeline, not the agents.
+"""
+
+import argparse
+import asyncio
+import secrets
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from agents.common.anthropic_client import AnthropicModelClient
+from agents.common.client import ModelClient
+from agents.common.fake_client import FakeModelClient
+from agents.common.tools import McpToolClient
+from apps.api.settings import Settings
+from database import repository
+from database.session import make_engine
+from evaluation import scenarios
+from evaluation.evaluators.checks import check, cost_usd
+from intelligence.report import Report
+from orchestration.checkpoints import checkpointer
+from orchestration.graph import Deps, build_graph
+from orchestration.runner import Runner, recorder
+
+RESULTS = Path(__file__).parent / "results"
+HEADER = (
+    "| scenario | run | status | verdict | risk | result | seconds | input | output | cost USD |\n"
+    "|---|---|---|---|---|---|---|---|---|---|"
+)
+
+
+async def evaluate(runs: int, fake: bool) -> bool:
+    settings = Settings()  # type: ignore[call-arg]
+    model: ModelClient = FakeModelClient.from_scenarios() if fake else AnthropicModelClient()
+    engine = make_engine(settings.database_url)
+    rows, passed, total = [HEADER], 0, 0
+    try:
+        async with (
+            checkpointer(settings.database_url) as saver,
+            McpToolClient(settings.tools_database_url) as tools,
+        ):
+            runner = Runner(engine, build_graph(Deps(model, tools, recorder(engine)), saver))
+            for name in scenarios.NAMES:
+                for number in range(1, runs + 1):
+                    row, ok = await _one(engine, runner, name, number)
+                    rows.append(row)
+                    print(row, flush=True)
+                    passed, total = passed + ok, total + 1
+    finally:
+        await engine.dispose()
+
+    mode = "simulated (scripted answers)" if fake else "real model"
+    summary = f"{passed}/{total} passed, {mode}"
+    RESULTS.mkdir(exist_ok=True)
+    path = RESULTS / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.md"
+    path.write_text(f"# Evaluation: {summary}\n\n" + "\n".join(rows) + "\n")
+    print(f"{summary}. Written to {path}")
+    return passed == total
+
+
+async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> tuple[str, bool]:
+    scenario = scenarios.load(name)
+    alert = scenario.alert.model_copy(
+        update={"external_id": f"{scenario.alert.external_id}-eval-{secrets.token_hex(4)}"}
+    )
+    async with AsyncSession(engine) as session, session.begin():
+        await scenarios.seed(session, scenario)
+        _, investigation_id, _ = await repository.create_alert(session, alert)
+
+    started = time.monotonic()
+    runner.start(investigation_id)
+    await runner.wait_idle()
+    seconds = time.monotonic() - started
+
+    async with AsyncSession(engine) as session:
+        row = await repository.get_investigation(session, investigation_id)
+        content = await repository.get_report(session, investigation_id)
+    assert row is not None
+    if content is None:
+        return (
+            f"| {name} | {number} | {row['status']} | - | - | FAIL: {row['error']} "
+            f"| {seconds:.1f} | - | - | - |",
+            False,
+        )
+    report = Report.model_validate(content)
+    failures = check(report, scenario.expect)
+    if row["status"] != "completed":
+        failures.append(f"status {row['status']}: {row['error']}")
+    cost = cost_usd(report.usage.by_model)
+    result = "pass" if not failures else "FAIL: " + "; ".join(failures)
+    return (
+        f"| {name} | {number} | {row['status']} | {report.verdict} | {report.risk.severity} "
+        f"| {result} | {seconds:.1f} | {report.usage.input_tokens} | "
+        f"{report.usage.output_tokens} | {'unknown' if cost is None else f'{cost:.3f}'} |",
+        not failures,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--fake", action="store_true")
+    args = parser.parse_args()
+    sys.exit(0 if asyncio.run(evaluate(args.runs, args.fake)) else 1)
+
+
+if __name__ == "__main__":
+    main()

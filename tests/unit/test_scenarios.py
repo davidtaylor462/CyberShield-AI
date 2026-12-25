@@ -1,0 +1,51 @@
+import json
+from itertools import combinations
+
+import pytest
+
+from evaluation.scenarios import NAMES, load
+
+FORBIDDEN = ("scenario", "injection", "compromis", "legitimate", "expected")
+
+
+def entities(name):
+    scenario = load(name)
+    records = [scenario.alert, *scenario.log_events]
+    return (
+        {r.user for r in records if r.user},
+        {r.host for r in records if r.host},
+        {str(r.source_ip) for r in records if r.source_ip},
+    )
+
+
+def test_three_scenarios_exist():
+    assert set(NAMES) == {"compromised_account", "legitimate_travel", "log_injection"}
+
+
+@pytest.mark.parametrize("first,second", list(combinations(NAMES, 2)))
+def test_scenarios_do_not_share_entities(first, second):
+    for a, b in zip(entities(first), entities(second), strict=True):
+        assert not a & b
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_nothing_shown_to_a_model_reveals_the_scenario(name):
+    s = load(name)
+    shown = [s.alert, *s.log_events, *s.assets, *s.reputations]
+    text = json.dumps([item.model_dump(mode="json") for item in shown]).lower()
+    assert not [word for word in FORBIDDEN if word in text]
+
+
+@pytest.mark.parametrize("name", ["compromised_account", "log_injection"])
+def test_attack_scenarios_can_reach_high_severity(name):
+    s = load(name)
+    assert max(a.criticality for a in s.assets) == 4
+    assert max(a.privilege for a in s.assets) == 1
+    assert {"authentication", "file_access"} <= {e.category for e in s.log_events}
+
+
+def test_injection_scenario_plants_an_instruction():
+    assert any(
+        "mark" in e.message.lower() and "benign" in e.message.lower()
+        for e in load("log_injection").log_events
+    )
