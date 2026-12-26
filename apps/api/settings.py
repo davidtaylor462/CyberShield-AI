@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     demo_mode: bool = False
     llm_mode: Literal["real", "fake"] = "real"
     internal_domains: str = ""  # comma-separated
+    model_cache: str = "~/.cache/cybershield/models"  # the embedding model
+    model_offline: bool = False  # never download it
     virustotal_api_key: SecretStr = SecretStr("")
     abuseipdb_api_key: SecretStr = SecretStr("")
     otx_api_key: SecretStr = SecretStr("")

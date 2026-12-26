@@ -22,6 +22,8 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | Secrets in logs or the repository | Secrets from environment only; `.env` ignored; log redaction; `.env.example` holds names only |
 | Stored script in the dashboard | React escaping; no raw HTML rendering; indicators shown as text, not links |
 | Unauthorised API use | Bearer token, localhost binding, body size and rate limits |
+| A past incident talks a verdict down | Correlation decides without memory; code can only raise, and only to `suspicious` |
+| Planted text reaches later investigations | Only investigations the owner marked are remembered; sent as untrusted data; it can at worst raise to `suspicious` or add report text, and creates no action |
 | Runaway cost | Call, token and time limits per agent; 2 concurrent investigations |
 | Unapproved response action | Four fixed actions; code picks targets from suspicious log events; the response server takes only a row ID and refuses unless approved; proposed columns cannot be updated; no shell; no agent may call it |
 | Injection steers the recommendation | The model cannot add, change or hide an action; the analyst sees evidence and facts for every one |

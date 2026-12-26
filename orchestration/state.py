@@ -10,6 +10,7 @@ from contracts import (
     Evidence,
     HuntReport,
     LogAnalysisOutput,
+    MemoryReport,
     PlannedAction,
     RiskAssessment,
     ThreatIntelOutput,
@@ -34,6 +35,7 @@ class InvestigationState(TypedDict):
     threat_intel: ThreatIntelOutput | None
     hunt: HuntReport | None
     correlation: CorrelationOutput | None
+    memory: MemoryReport | None
     risk: RiskAssessment | None
     actions: list[PlannedAction]
     response_note: str | None

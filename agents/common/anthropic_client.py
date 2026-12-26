@@ -26,6 +26,7 @@ EFFORT = {
     "correlation": "medium",
     "risk": "low",
     "response_planning": "medium",
+    "memory": "medium",
 }
 MAX_TOKENS = 16000
 TIMEOUT_SECONDS = 120.0

@@ -65,7 +65,39 @@ export interface AgentRun {
   simulated: boolean
 }
 
-export type Detail = Investigation & { agents: AgentRun[]; actions: Action[] }
+export type Outcome = 'real_attack' | 'false_alarm'
+
+export interface Mark {
+  outcome: Outcome
+  note: string | null
+  marked_at: string
+}
+
+export type Detail = Investigation & {
+  agents: AgentRun[]
+  actions: Action[]
+  mark?: Mark | null
+  markable?: boolean
+}
+
+export interface PastIncident {
+  investigation_id: string | null
+  outcome: Outcome
+  note: string | null
+  marked_at: string
+  rule_name: string
+  verdict: Verdict
+  summary: string
+  findings: string[]
+  reasons: string[]
+  actions: {
+    action: ActionType
+    target: string
+    decision: 'approve' | 'reject' | null
+    execution_status: Action['execution_status']
+    verification: Action['verification']
+  }[]
+}
 
 export interface Evidence {
   id: string
@@ -141,5 +173,6 @@ export interface Report {
   }
   simulated: boolean
   hunt?: Hunt | null
+  past_incidents?: PastIncident[]
   reputation_sources?: string[]
 }

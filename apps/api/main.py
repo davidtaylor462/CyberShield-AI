@@ -13,19 +13,24 @@ from apps.api.auth import require_token
 from apps.api.errors import install_handlers
 from apps.api.limits import DECISIONS_PER_MINUTE, BodyLimit, RateLimiter
 from apps.api.redaction import install_redaction
-from apps.api.routes import alerts, approvals, health, investigations, scenarios
+from apps.api.routes import alerts, approvals, health, investigations, marks, scenarios
 from apps.api.settings import Settings
 from database.session import make_engine
+from intelligence.memory import embed
 from orchestration.checkpoints import checkpointer
 from orchestration.graph import Deps, build_graph
+from orchestration.memory import DatabaseMemoryStore
 from orchestration.response import DatabaseActionStore
 from orchestration.runner import Runner, recorder
 
 
 def create_app(
-    settings: Settings | None = None, *, model_client: ModelClient | None = None
+    settings: Settings | None = None,
+    *,
+    model_client: ModelClient | None = None,
+    embedder: embed.Embedder | None = None,
 ) -> FastAPI:
-    """Build the API. Tests pass their own settings and model client."""
+    """Build the API. Tests pass their own settings, model client and embedder."""
     settings = settings or Settings()  # type: ignore[call-arg]
     install_redaction()
     if model_client is None:
@@ -36,6 +41,10 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(settings.database_url)
         app.state.engine = engine
+        model = embedder or embed.default_embedder(settings.model_cache, settings.model_offline)
+        if isinstance(model, embed.FastEmbedder):
+            model.warm()  # so a first-use download is under way before anything is marked
+        app.state.memory = DatabaseMemoryStore(engine, model, settings.internal_domain_list())
 
         try:
             async with (
@@ -52,6 +61,8 @@ def create_app(
                     recorder(engine),
                     DatabaseActionStore(engine),
                     settings.internal_domain_list(),
+                    memory=app.state.memory,
+                    simulated=isinstance(model_client, FakeModelClient),
                 )
                 graph = build_graph(deps, saver)
                 app.state.tools = tools
@@ -66,6 +77,7 @@ def create_app(
 
     app = FastAPI(title="CyberShield AI", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
+    app.state.model = model_client
     app.state.limiter = RateLimiter()
     app.state.decision_limiter = RateLimiter(DECISIONS_PER_MINUTE)
     app.add_middleware(BodyLimit)
@@ -75,6 +87,7 @@ def create_app(
     protected.include_router(investigations.router)
     protected.include_router(alerts.router)
     protected.include_router(approvals.router)
+    protected.include_router(marks.router)
     if settings.demo_mode:
         protected.include_router(scenarios.router)
     app.include_router(health.router, prefix="/api")

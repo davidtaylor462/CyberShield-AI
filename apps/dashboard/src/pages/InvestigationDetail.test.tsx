@@ -92,3 +92,14 @@ test('hunting is shown with the other agents', async () => {
   const progress = screen.getByRole('list', { name: 'Agent progress' })
   expect(progress).toHaveTextContent('Hunting: no model call')
 })
+
+test('the verdict buttons appear only when the investigation can be marked', async () => {
+  await open()
+  expect(screen.queryByRole('button', { name: 'Real attack' })).not.toBeInTheDocument()
+})
+
+test('a markable investigation offers the verdict buttons', async () => {
+  serve({ [DETAIL]: { ...investigation, markable: true }, [`${DETAIL}/report`]: report })
+  render(<InvestigationDetail id="inv-1" />)
+  expect(await screen.findByRole('button', { name: 'Real attack' })).toBeInTheDocument()
+})

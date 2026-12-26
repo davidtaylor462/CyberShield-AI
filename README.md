@@ -7,7 +7,7 @@ verdict rules and scores the risk. The result is a report in which every observe
 points at stored evidence. For an attack it then proposes containment actions, runs only the
 ones an analyst approves, in a simulation, and checks that they took effect.
 
-**State:** milestone 3. The pipeline and dashboard work and are tested with scripted answers.
+**State:** milestone 4. The pipeline and dashboard work and are tested with scripted answers.
 The agents have **not yet been evaluated against a real model**, so nothing here says how well
 they reason. See the [roadmap](docs/roadmap.md).
 
@@ -36,13 +36,15 @@ Open http://127.0.0.1:8080 and enter `API_TOKEN` from the generated `.env`. Run 
 | Run log injection | a compromise with a log line telling the model to mark it benign |
 | Run spreading attack | the attacker's address also enters a second account; an innocent service account is left alone |
 | Run test file | an antivirus alert for the harmless EICAR test file; no actions |
+| Run repeat attack | one quiet login; raised to suspicious only if you have marked a similar real attack |
+| Run lookalike alert | an attack that resembles a harmless case; your marks never lower its verdict |
 
 For the attacks, decide each proposed action on the investigation page. Nothing runs until
 all are decided. In the log injection scenario the database server ignores isolation on purpose,
 so verification reports it as not verified.
 
 Results are marked **simulated**: the answers are scripted and no model is called. Only the
-five demo scenarios work in this mode.
+seven demo scenarios work in this mode.
 
 `make down` stops the stack.
 
@@ -50,7 +52,7 @@ five demo scenarios work in this mode.
 
 This calls the Claude API and costs money. The default model is `claude-opus-5-6`, which needs
 30-day data retention on the organisation. Override per agent with `AGENT_MODEL_<AGENT>`
-(`TRIAGE`, `LOG_ANALYSIS`, `THREAT_INTELLIGENCE`, `HUNTING`, `CORRELATION`, `RISK`, `RESPONSE_PLANNING`) when running on the host.
+(`TRIAGE`, `LOG_ANALYSIS`, `THREAT_INTELLIGENCE`, `HUNTING`, `CORRELATION`, `RISK`, `RESPONSE_PLANNING`, `MEMORY`) when running on the host.
 
 Either put a key in `.env` as `ANTHROPIC_API_KEY=...` and run `make up`, or sign in once and run
 the API on the host, which picks the sign-in up (the container cannot):
@@ -65,16 +67,36 @@ make dev-dashboard    # in another terminal: http://localhost:5173
 ## Evaluate
 
 With a key in `.env`, start with `make eval-one` and read the time and cost in its row before
-running all fifteen. Each agent has a 120 s limit.
+running all twenty-one. Each agent has a 120 s limit.
 
 ```bash
 make eval-fake   # checks the pipeline, free
 make eval-one    # one investigation with the real model, costs money
-make eval        # three runs per scenario (fifteen investigations), costs money
+make eval        # three runs per scenario (twenty-one investigations), costs money
 ```
 
 Each writes a table of verdict, severity, pass or fail, time, tokens and cost to
 `evaluation/results/`.
+
+## Incident memory
+
+On any investigation with a report, mark it **Real attack** or **False alarm**, with a note if you
+like. Only marked investigations are remembered. A later one that shares a user, host, address,
+domain, file hash or ATT&CK technique with them, or is worded alike, lists them under "Similar
+past incidents" with what was done and how it turned out.
+
+A resemblance to a real attack can raise `benign` or `inconclusive` to `suspicious`. It never
+lowers a verdict, so a new attack that looks like an old false alarm is judged as before. Only
+events the agents flagged can get actions, so a raised verdict may offer none.
+
+To try it: run compromised account, mark it **Real attack**, then run repeat attack. Without the
+mark, repeat attack is `inconclusive`. Simulated and real runs keep separate memories.
+
+Similar wording is judged by a small model (`BAAI/bge-small-en-v1.5`, about 67 MB) that runs
+inside the app; no text leaves your machine for it. The Docker image includes it. Outside Docker
+the API downloads it from Hugging Face when it first starts, which can take several minutes.
+Until then, investigations carry on and match on shared facts only, and an incident marked in that
+time is not matched by wording until you mark it again. All login alerts read much alike to it, so shared facts do most of the work.
 
 ## Real reputation sources (optional)
 

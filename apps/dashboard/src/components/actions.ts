@@ -7,5 +7,5 @@ const WORDS: Record<ActionType, { does: string; doing: string }> = {
   isolate_host: { does: 'Isolate', doing: 'isolating' },
 }
 
-export const title = (item: Action) => `${WORDS[item.action].does} ${item.target}`
+export const title = (item: Pick<Action, 'action' | 'target'>) => `${WORDS[item.action].does} ${item.target}`
 export const approveLabel = (item: Action) => `Approve ${WORDS[item.action].doing} ${item.target}`

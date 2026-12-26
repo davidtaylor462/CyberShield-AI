@@ -79,3 +79,35 @@ test('real reputation sources are named', () => {
   show({ reputation_sources: ['abuseipdb', 'virustotal'] })
   expect(screen.getByText('Reputation checked with AbuseIPDB, VirusTotal.')).toBeInTheDocument()
 })
+
+const past: NonNullable<Report['past_incidents']>[number] = {
+  investigation_id: 'inv-0',
+  outcome: 'real_attack',
+  note: '<img src=x onerror=alert(1)>',
+  marked_at: '2026-12-01T09:00:00Z',
+  rule_name: 'unfamiliar_location_login',
+  verdict: 'malicious',
+  summary: 'An earlier takeover.',
+  findings: [],
+  reasons: ['same user mreyes', 'similar wording'],
+  actions: [
+    { action: 'block_ip', target: '198.51.100.23', decision: 'approve',
+      execution_status: 'done', verification: 'verified' },
+  ],
+}
+
+test('similar past incidents show the mark, reasons, actions and a link', () => {
+  show({ past_incidents: [past] })
+  const section = screen.getByRole('region', { name: 'Similar past incidents' })
+  for (const text of ['Real attack', 'same user mreyes', 'similar wording', 'An earlier takeover.',
+    '198.51.100.23', 'approved', 'verified'])
+    expect(section).toHaveTextContent(text)
+  expect(within(section).getByRole('link')).toHaveAttribute('href', '#/investigations/inv-0')
+  expect(section).toHaveTextContent('<img src=x onerror=alert(1)>')
+  expect(section.querySelector('img')).toBeNull()
+})
+
+test('no past incidents section when there are none', () => {
+  show({ past_incidents: [] })
+  expect(screen.queryByText('Similar past incidents')).not.toBeInTheDocument()
+})

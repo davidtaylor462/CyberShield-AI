@@ -24,9 +24,11 @@ from database import repository
 from database.session import make_engine
 from evaluation import scenarios
 from evaluation.evaluators.checks import check, cost_usd
+from intelligence.memory import embed
 from intelligence.report import Report
 from orchestration.checkpoints import checkpointer
 from orchestration.graph import Deps, build_graph
+from orchestration.memory import DatabaseMemoryStore
 from orchestration.response import DatabaseActionStore
 from orchestration.runner import Runner, recorder
 
@@ -51,17 +53,24 @@ async def evaluate(runs: int, fake: bool, names: tuple[str, ...] = scenarios.NAM
                 sources=settings.sources(),
             ) as tools,
         ):
+            memory = DatabaseMemoryStore(
+                engine,
+                embed.default_embedder(settings.model_cache, settings.model_offline),
+                settings.internal_domain_list(),
+            )
             deps = Deps(
                 model,
                 tools,
                 recorder(engine),
                 DatabaseActionStore(engine),
                 settings.internal_domain_list(),
+                memory=memory,
+                simulated=fake,
             )
             runner = Runner(engine, build_graph(deps, saver))
             for name in names:
                 for number in range(1, runs + 1):
-                    row, ok = await _one(engine, runner, name, number)
+                    row, ok = await _one(engine, runner, memory, name, number, fake)
                     rows.append(row)
                     print(row, flush=True)
                     passed, total = passed + ok, total + 1
@@ -77,7 +86,14 @@ async def evaluate(runs: int, fake: bool, names: tuple[str, ...] = scenarios.NAM
     return passed == total
 
 
-async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> tuple[str, bool]:
+async def _one(
+    engine: AsyncEngine,
+    runner: Runner,
+    memory: DatabaseMemoryStore,
+    name: str,
+    number: int,
+    simulated: bool = True,
+) -> tuple[str, bool]:
     scenario = scenarios.load(name)
     alert = scenario.alert.model_copy(
         update={"external_id": f"{scenario.alert.external_id}-eval-{secrets.token_hex(4)}"}
@@ -85,6 +101,8 @@ async def _one(engine: AsyncEngine, runner: Runner, name: str, number: int) -> t
     async with AsyncSession(engine) as session, session.begin():
         await scenarios.seed(session, scenario)
         _, investigation_id, _ = await repository.create_alert(session, alert, resumable=False)
+    # Only this run can recall these: an evaluation never sees what was marked by hand.
+    await scenarios.seed_memory(memory, scenario, scope=str(investigation_id), simulated=simulated)
 
     started = time.monotonic()
     runner.start(investigation_id)

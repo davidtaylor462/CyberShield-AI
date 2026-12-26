@@ -10,12 +10,14 @@ import pytest
 from asgi_lifespan import LifespanManager
 from sqlalchemy.engine import make_url
 
+from tests.fakes import FakeEmbedder
+
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DB = "cybershield_test"
 TOKEN = "test-token"
 TABLES = (
     "environment_state, response_actions, reports, agent_runs, findings, evidence, "
-    "investigations, alerts, audit_log, log_events, assets"
+    "investigations, alerts, audit_log, log_events, assets, incident_memory"
 )
 
 
@@ -44,6 +46,14 @@ def plain(url: str) -> str:
 def no_paid_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     """Even with a credential on this machine, a test cannot reach the Claude API."""
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+
+
+@pytest.fixture(autouse=True)
+def no_model_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never load or download the embedding model."""
+    from intelligence.memory import embed
+
+    monkeypatch.setattr(embed, "default_embedder", lambda *_: FakeEmbedder())
 
 
 @pytest.fixture(scope="session")

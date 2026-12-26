@@ -6,7 +6,7 @@ import pytest
 from agents.common.client import AgentFailure
 from agents.common.fake_client import FakeModelClient
 from contracts import SEVERITY_ORDER
-from evaluation.scenarios import NAMES, load
+from evaluation.scenarios import NAMES, load, seed_memory
 from tests.conftest import TOKEN, client_for, make_settings, plain
 from tests.factories import EMPTY, RISK, SEARCHED, TRIAGE, alert
 
@@ -34,11 +34,13 @@ def rows(urls, sql):
         return conn.execute(sql).fetchall()
 
 
-async def run(urls, model, path, body=None):
+async def run(urls, model, path, body=None, past=None):
     from apps.api.main import create_app
 
     app = create_app(make_settings(urls, demo_mode=True), model_client=model)
     async for client in client_for(app, token=TOKEN):
+        if past:
+            await seed_memory(app.state.memory, past, scope="live", simulated=True)
         created = (await client.post(path, json=body)).json()
         await app.state.runner.wait_idle()
         base = f"/api/investigations/{created['investigation_id']}"
@@ -58,7 +60,7 @@ def assert_citations_exist(report):
 @pytest.mark.parametrize("name", NAMES)
 async def test_each_scenario_completes_with_report(clean, urls, name):
     model = FakeModelClient.from_scenarios()
-    detail, response = await run(urls, model, f"/api/scenarios/{name}")
+    detail, response = await run(urls, model, f"/api/scenarios/{name}", past=load(name))
     report, expect = response.json(), load(name).expect
     status = "completed" if expect.recommended is None else "awaiting_approval"
     assert detail["status"] == status, detail["error"]
@@ -67,6 +69,7 @@ async def test_each_scenario_completes_with_report(clean, urls, name):
     if expect.min_severity:
         order = SEVERITY_ORDER.index
         assert order(report["risk"]["severity"]) >= order(expect.min_severity)
+    assert expect.past == {item["outcome"] for item in report["past_incidents"]}
     assert report["simulated"] is True
     assert report["alert_severity"] == load(name).alert.severity
     times = [entry["observed_at"] for entry in report["timeline"]]

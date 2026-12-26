@@ -105,6 +105,7 @@ class Runner:
             "threat_intel": None,
             "hunt": None,
             "correlation": None,
+            "memory": None,
             "risk": None,
             "actions": [],
             "response_note": None,

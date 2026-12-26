@@ -124,3 +124,8 @@ def test_missing_expected_technique_fails():
         {"id": "T1078", "name": "Valid Accounts", "tactic": "Initial Access"}
     ]
     assert check(Report.model_validate(labelled), expect) == []
+
+
+def test_a_missing_past_incident_fails():
+    expect = Expectation(verdicts={"malicious"}, past={"real_attack"})
+    assert "no past real_attack was found" in check(report(), expect)

@@ -74,3 +74,10 @@ def test_app_role_cannot_rewrite_actions_or_apply_them(app_conn, sql):
 def test_responder_can_only_apply(responder_conn, sql):
     with pytest.raises(InsufficientPrivilege):
         responder_conn.execute(sql)
+
+
+def test_only_the_app_reads_incident_memory(app_conn, tools_conn, responder_conn):
+    app_conn.execute("SELECT * FROM incident_memory")
+    for conn in (tools_conn, responder_conn):
+        with pytest.raises(InsufficientPrivilege):
+            conn.execute("SELECT * FROM incident_memory")

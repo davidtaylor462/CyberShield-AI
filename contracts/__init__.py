@@ -18,6 +18,14 @@ from contracts.findings import (
     TriageOutput,
 )
 from contracts.hunting import Found, HuntOutput, HuntReport, HuntSummary, Pivot
+from contracts.memory import (
+    ComparisonOutput,
+    MemoryContent,
+    MemoryReport,
+    Outcome,
+    PastAction,
+    PastIncident,
+)
 from contracts.records import Alert, AssetRecord, Indicator, LogEvent, Reputation
 from contracts.response import (
     EFFECTS,
@@ -30,7 +38,13 @@ from contracts.response import (
 )
 
 __all__ = [
+    "ComparisonOutput",
     "CorrelationFinding",
+    "MemoryContent",
+    "MemoryReport",
+    "Outcome",
+    "PastAction",
+    "PastIncident",
     "Technique",
     "Found",
     "HuntOutput",

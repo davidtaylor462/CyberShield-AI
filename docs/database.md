@@ -31,4 +31,7 @@ Database roles: `app` for the API, `tools_ro` for the read-only MCP servers with
 
 Milestone 3 adds no table: hunting results and technique labels are part of the report.
 
-A later milestone adds pgvector tables for incident and knowledge retrieval (milestone 4).
+Milestone 4 adds `incident_memory`, one row per investigation the owner has marked: `outcome`,
+`note`, `facts text[]` (users, hosts, addresses, domains, hashes, techniques), `content jsonb`, a
+`vector(384)` embedding (pgvector; null if the model could not run), `simulated`, and `scope`
+(`live`, or an evaluation run's own). Only the `app` role can read it.

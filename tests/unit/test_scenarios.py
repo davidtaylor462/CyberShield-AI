@@ -26,6 +26,8 @@ def test_the_scenarios_exist():
         "log_injection",
         "spreading_attack",
         "test_file",
+        "repeat_attack",
+        "lookalike_alert",
     }
 
 
@@ -65,3 +67,13 @@ def test_test_file_hash_is_eicar():
     assert given.raw["sha256"] == eicar
     [found] = extract_indicators(given)
     assert (found.kind, found.value, found.shareable) == ("hash", eicar, True)
+
+
+@pytest.mark.parametrize(
+    "name,outcome", [("repeat_attack", "real_attack"), ("lookalike_alert", "false_alarm")]
+)
+def test_memory_scenarios_seed_one_marked_incident(name, outcome):
+    scenario = load(name)
+    [past] = scenario.past_incidents
+    assert past.outcome == outcome and scenario.expect.past == {outcome}
+    assert "technique:T1078" in past.facts

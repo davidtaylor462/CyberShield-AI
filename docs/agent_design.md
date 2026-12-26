@@ -106,6 +106,16 @@ Correlation may put `technique_ids` on a finding, from a list in `intelligence/a
 IDs not on the list and every label on a finding that cites no log event. Labels do not change the
 verdict or score.
 
+## Incident memory (milestone 4)
+
+After correlation, which never sees past incidents, code finds marked investigations that share a
+user, host, address, domain, hash or technique, or are worded alike (at most 3 real attacks and 3
+false alarms). With none, nothing happens. Otherwise one structured call (effort `medium`, no
+tools) compares them with the marked events, or with all log events when none are marked, and may
+ask for suspicion. Code allows one change: `benign` or `inconclusive` becomes `suspicious`, with
+confidence `low`, when a match is a real attack, a current log event is cited, log analysis
+completed and the alert names an entity. Cited events do not create actions.
+
 ## Claude client
 
 - One wrapper in `agents/common/`, used by every agent.

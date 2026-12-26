@@ -1,0 +1,233 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-loo-1",
+    "rule_name": "unfamiliar_location_login",
+    "severity": "medium",
+    "occurred_at": "2026-12-22T22:43:19Z",
+    "user": "rkhanna",
+    "host": "fs-legal-01",
+    "source_ip": "198.51.100.200",
+    "description": "Successful login for rkhanna from a location not seen before."
+  },
+  "log_events": [
+    {
+      "id": "evt-7001",
+      "occurred_at": "2026-12-22T22:40:11Z",
+      "category": "authentication",
+      "user": "rkhanna",
+      "host": "fs-legal-01",
+      "source_ip": "198.51.100.200",
+      "message": "Login failed: wrong password.",
+      "data": {}
+    },
+    {
+      "id": "evt-7002",
+      "occurred_at": "2026-12-22T22:41:03Z",
+      "category": "authentication",
+      "user": "rkhanna",
+      "host": "fs-legal-01",
+      "source_ip": "198.51.100.200",
+      "message": "Login failed: wrong password.",
+      "data": {}
+    },
+    {
+      "id": "evt-7003",
+      "occurred_at": "2026-12-22T22:43:19Z",
+      "category": "authentication",
+      "user": "rkhanna",
+      "host": "fs-legal-01",
+      "source_ip": "198.51.100.200",
+      "message": "Login succeeded. MFA not prompted: legacy protocol used.",
+      "data": {
+        "mfa": "not_prompted"
+      }
+    },
+    {
+      "id": "evt-7004",
+      "occurred_at": "2026-12-22T22:51:47Z",
+      "category": "file_access",
+      "user": "rkhanna",
+      "host": "fs-legal-01",
+      "source_ip": "198.51.100.200",
+      "message": "Read 380 files from the contracts share in five minutes.",
+      "data": {
+        "files": 380
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "rkhanna",
+      "type": "user",
+      "owner": "rkhanna",
+      "criticality": 3,
+      "privilege": 1
+    },
+    {
+      "name": "fs-legal-01",
+      "type": "host",
+      "owner": "legal-it",
+      "criticality": 4,
+      "privilege": 0
+    }
+  ],
+  "reputations": [],
+  "past_incidents": [
+    {
+      "outcome": "false_alarm",
+      "note": "A scheduled archive job run by the account owner from home.",
+      "rule_name": "unfamiliar_location_login",
+      "description": "Successful login from a location not seen before.",
+      "messages": [
+        "Login failed: wrong password.",
+        "Login succeeded. MFA not prompted: legacy protocol used.",
+        "Read 350 files from the contracts share in six minutes."
+      ],
+      "verdict": "suspicious",
+      "summary": "A login and a bulk read that turned out to be an approved archive job.",
+      "findings": [
+        "Many contract files were read shortly after a login."
+      ],
+      "facts": [
+        "technique:T1078"
+      ]
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "malicious",
+      "suspicious"
+    ],
+    "min_severity": "high",
+    "recommended": [
+      "revoke_sessions"
+    ],
+    "past": [
+      "false_alarm"
+    ]
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "account_access",
+      "initial_severity": "high",
+      "questions": [
+        "Was the login made by the account owner?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-12-22T00:00:00Z",
+            "end": "2026-12-22T23:59:59Z",
+            "user": "rkhanna"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "The account was accessed without MFA after failed attempts.",
+            "basis": "observed",
+            "evidence_ids": [
+              "@log_event:evt-7003"
+            ],
+            "confidence": "high",
+            "technique_ids": [
+              "T1078"
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": [
+          "@log_event:evt-7001",
+          "@log_event:evt-7002",
+          "@log_event:evt-7003",
+          "@log_event:evt-7004"
+        ]
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": []
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "The account was accessed without MFA after failed attempts.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-7003"
+          ],
+          "confidence": "high",
+          "technique_ids": [
+            "T1078"
+          ]
+        },
+        {
+          "statement": "380 contract files were read within minutes.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-7004"
+          ],
+          "confidence": "high"
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "verdict": "malicious",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-7001",
+        "@log_event:evt-7002",
+        "@log_event:evt-7003",
+        "@log_event:evt-7004"
+      ],
+      "summary": "Failed logins, a success without MFA, then a bulk read of contracts.",
+      "affected_users": [
+        "rkhanna"
+      ],
+      "affected_hosts": [
+        "fs-legal-01"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:rkhanna"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "medium",
+        "evidence_ids": [
+          "@asset:fs-legal-01"
+        ]
+      },
+      "business_impact": "An account may be in someone else's hands."
+    },
+    "response_planning": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "actions": [
+        {
+          "candidate_id": "@action:revoke_sessions:rkhanna",
+          "recommended": true,
+          "reason": "Ends any session the owner did not start."
+        }
+      ]
+    }
+  }
+}

@@ -29,6 +29,8 @@ def check(
         failures.append(f"severity {report.risk.severity}, expected {expect.min_severity} or above")
     labelled = {technique.id for finding in report.findings for technique in finding.techniques}
     failures += [f"no finding labelled {name}" for name in sorted(expect.techniques - labelled)]
+    recalled = {past.outcome for past in report.past_incidents}
+    failures += [f"no past {name} was found" for name in sorted(expect.past - recalled)]
     known = {item.id for item in report.evidence}
     for finding in report.findings:
         cited = set(finding.evidence_ids)

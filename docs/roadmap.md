@@ -40,11 +40,16 @@ Status on 2026-12-25: built and passing with scripted answers. **Not evaluated o
 and the reputation services have not been called with a real key. Design:
 [milestone 3](superpowers/specs/2026-12-25-milestone-3-design.md).
 
+## Milestone 4: incident memory
+
+Status on 2026-12-26: built and passing with scripted answers. **Not evaluated on a real model.**
+Design: [milestone 4](superpowers/specs/2026-12-25-milestone-4-design.md). The original brief's
+security knowledge retrieval is left out: the technique list is small enough to give in full.
+
 ## Later
 
 | Milestone | Adds |
 |---|---|
-| 4 | Incident memory and similar-incident retrieval with pgvector |
 | 5 | Wazuh, Redis, Kafka, as Compose profiles so they need not all run at once |
 | 6 | Full dashboard with attack graph, OpenTelemetry and Langfuse, evaluation benchmarks |
 | 7 | Kubernetes, deployment pipeline, final documentation |

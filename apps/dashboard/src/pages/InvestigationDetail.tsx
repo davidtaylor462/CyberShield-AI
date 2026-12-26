@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
+import { MarkSection } from '../components/MarkSection'
 import { ReportView } from '../components/ReportView'
 import { ResponseSection } from '../components/ResponseSection'
 import { label, time, words } from '../components/text'
@@ -13,6 +14,7 @@ const AGENTS = [
   'threat_intelligence',
   'hunting',
   'correlation',
+  'memory',
   'risk',
   'response_planning',
 ]
@@ -119,6 +121,14 @@ export function InvestigationDetail({ id }: { id: string }) {
               actions={detail.actions}
               onDecided={() => setDecisions((count) => count + 1)}
               onPickEvidence={setPicked}
+            />
+          )}
+          {detail.markable && (
+            <MarkSection
+              key={detail.id}
+              id={detail.id}
+              mark={detail.mark ?? null}
+              onSaved={() => setDecisions((count) => count + 1)}
             />
           )}
           {report && <ReportView report={report} picked={picked} onPick={setPicked} />}

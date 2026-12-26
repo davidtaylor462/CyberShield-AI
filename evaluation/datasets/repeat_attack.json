@@ -1,0 +1,202 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-rep-1",
+    "rule_name": "unfamiliar_location_login",
+    "severity": "medium",
+    "occurred_at": "2026-12-23T04:12:30Z",
+    "user": "pdawson",
+    "host": "wks-hr-07",
+    "source_ip": "203.0.113.150",
+    "description": "Successful login for pdawson from a location not seen before."
+  },
+  "log_events": [
+    {
+      "id": "evt-6001",
+      "occurred_at": "2026-12-23T04:12:30Z",
+      "category": "authentication",
+      "user": "pdawson",
+      "host": "wks-hr-07",
+      "source_ip": "203.0.113.150",
+      "message": "Login succeeded. MFA not prompted: legacy protocol used.",
+      "data": {
+        "mfa": "not_prompted"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "pdawson",
+      "type": "user",
+      "owner": "pdawson",
+      "criticality": 2,
+      "privilege": 0
+    },
+    {
+      "name": "wks-hr-07",
+      "type": "host",
+      "owner": "hr-it",
+      "criticality": 2,
+      "privilege": 0
+    }
+  ],
+  "reputations": [],
+  "past_incidents": [
+    {
+      "outcome": "real_attack",
+      "note": "The owner of the account confirmed they did not sign in.",
+      "rule_name": "unfamiliar_location_login",
+      "description": "Successful login from a location not seen before.",
+      "messages": [
+        "Login succeeded. MFA not prompted: legacy protocol used.",
+        "Mailbox rules were changed to forward mail to an outside address."
+      ],
+      "verdict": "malicious",
+      "summary": "An account was taken over through a legacy protocol that skipped MFA.",
+      "findings": [
+        "A legacy protocol let a login through without MFA."
+      ],
+      "facts": [
+        "technique:T1078"
+      ]
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "suspicious"
+    ],
+    "recommended": [
+      "revoke_sessions"
+    ],
+    "past": [
+      "real_attack"
+    ]
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "account_access",
+      "initial_severity": "medium",
+      "questions": [
+        "Was the login made by the account owner?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-12-23T00:00:00Z",
+            "end": "2026-12-23T23:59:59Z",
+            "user": "pdawson"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "A login succeeded without MFA over a legacy protocol.",
+            "basis": "observed",
+            "evidence_ids": [
+              "@log_event:evt-6001"
+            ],
+            "confidence": "high",
+            "technique_ids": [
+              "T1078"
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": [
+          "@log_event:evt-6001"
+        ]
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": []
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "A login succeeded without MFA over a legacy protocol.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-6001"
+          ],
+          "confidence": "high",
+          "technique_ids": [
+            "T1078"
+          ]
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "timeline_event_ids": [
+        "@log_event:evt-6001"
+      ],
+      "summary": "One unfamiliar login without MFA, and nothing after it yet.",
+      "affected_users": [
+        "pdawson"
+      ],
+      "affected_hosts": [
+        "wks-hr-07"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:pdawson"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "medium",
+        "evidence_ids": [
+          "@asset:wks-hr-07"
+        ]
+      },
+      "business_impact": "An account may be in someone else's hands."
+    },
+    "response_planning": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "actions": [
+        {
+          "candidate_id": "@action:revoke_sessions:pdawson",
+          "recommended": true,
+          "reason": "Ends any session the owner did not start."
+        }
+      ]
+    },
+    "memory": {
+      "findings": [
+        {
+          "statement": "Like the confirmed takeover, this login used a legacy protocol that skipped MFA.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-6001"
+          ],
+          "confidence": "high"
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "raise_to_suspicious": true,
+      "evidence_ids": [
+        "@log_event:evt-6001"
+      ]
+    }
+  }
+}

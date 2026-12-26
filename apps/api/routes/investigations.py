@@ -54,7 +54,14 @@ async def get_investigation(investigation_id: uuid.UUID, request: Request) -> di
             raise HTTPException(404, "unknown investigation")
         agents = await repository.agent_summaries(session, investigation_id)
         actions = await repository.list_actions(session, investigation_id)
-    return _public(row) | {"agents": agents, "actions": [public_action(a) for a in actions]}
+        resumable, report = await repository.mark_state(session, investigation_id)
+        mark = await repository.get_mark(session, investigation_id)
+    return _public(row) | {
+        "agents": agents,
+        "actions": [public_action(a) for a in actions],
+        "mark": mark,
+        "markable": resumable and report is not None,
+    }
 
 
 @router.get("/investigations/{investigation_id}/report")

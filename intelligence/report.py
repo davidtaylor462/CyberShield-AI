@@ -12,6 +12,7 @@ from contracts import (
     Finding,
     HuntSummary,
     Level,
+    PastIncident,
     RiskAssessment,
     Severity,
     Technique,
@@ -65,6 +66,8 @@ class Report(BaseModel):
     simulated: bool
     hunt: HuntSummary | None = None
     reputation_sources: list[str] = []  # real sources that answered
+    suspicious_event_ids: list[str] = []  # marked by log analysis or hunting
+    past_incidents: list[PastIncident] = []  # as they were when this was written
 
 
 def build_report(
@@ -81,6 +84,9 @@ def build_report(
     ]
     if hunt := state.get("hunt"):
         outputs.append(("hunting", hunt.output))
+    memory = state.get("memory")
+    if memory and memory.output:
+        outputs.append(("memory", memory.output))
     if risk.ratings:
         outputs.append(("risk", risk.ratings))
 
@@ -91,6 +97,8 @@ def build_report(
             # Only correlation labels findings, and apply_rules has checked the labels.
             techniques = [load()[i] for i in getattr(item, "technique_ids", []) if i in load()]
             values = item.model_dump(exclude={"technique_ids"})
+            if agent == "memory":  # a comparison with the past is never an observation
+                values["basis"] = "inferred"
             findings.append(ReportFinding(agent=agent, techniques=techniques, **values))
 
     alert = state["alert"]
@@ -125,6 +133,13 @@ def build_report(
         usage=usage,
         simulated=simulated,
         hunt=hunt.summary if hunt else None,
+        past_incidents=memory.matches if memory else [],
+        suspicious_event_ids=list(
+            dict.fromkeys(
+                (state["log_analysis"].suspicious_event_ids if state["log_analysis"] else [])
+                + (hunt.summary.event_ids if hunt else [])
+            )
+        ),
         reputation_sources=sorted(
             {
                 str(item.data["provider"])

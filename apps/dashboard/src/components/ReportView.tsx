@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Finding, Report } from '../types'
 import { AlsoAffected } from './AlsoAffected'
+import { PastIncidents } from './PastIncidents'
 import { TacticSummary, TechniqueLink } from './Techniques'
 import { label, time, words } from './text'
 
@@ -83,6 +84,9 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
       <div className="space-y-8">
         <p className="max-w-prose text-lg">{report.summary}</p>
         {report.hunt && <AlsoAffected hunt={report.hunt} cite={cite} />}
+        {report.past_incidents && report.past_incidents.length > 0 && (
+          <PastIncidents incidents={report.past_incidents} />
+        )}
         {ratings && (
           <section>
             <h2 className="heading">Business impact</h2>

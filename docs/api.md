@@ -28,3 +28,14 @@ The "run scenario" button calls `POST /scenarios/{name}`, which loads that scena
 The report also has `hunt` (starting points, events checked, the accounts and hosts found, or
 null when no hunt ran), `techniques` on each finding (ID, name, tactic) and `reputation_sources`
 (real sources that answered). Reports saved before milestone 3 have none of these.
+
+## Marks
+
+The owner's verdict on an investigation, which later investigations can recall.
+
+| Route | Body | Answers |
+|---|---|---|
+| `PUT /api/investigations/{id}/mark` | `{"outcome": "real_attack" \| "false_alarm", "note"?: up to 500 characters}` | 200; 404 unknown; 409 no report yet, or an evaluation run |
+| `DELETE /api/investigations/{id}/mark` | | 200, also when there was no mark; 404 unknown |
+
+`GET /api/investigations/{id}` returns `mark` (`outcome`, `note`, `marked_at`, or null) and `markable`.

@@ -1,6 +1,6 @@
 # Architecture
 
-## Built (milestones 1 to 3)
+## Built (milestones 1 to 4)
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,8 @@ flowchart TD
     TI --> HU
     HU --> CO[Correlation<br/>+ ATT&CK labels]
     CO --> V[Validate citations<br/>and verdict rules]
-    V --> RS[Risk assessment]
+    V --> ME[Memory<br/>code matches marked incidents,<br/>Claude compares, code may raise]
+    ME --> RS[Risk assessment]
     RS --> PL[Response planning<br/>code offers, Claude advises]
     PL -- no actions --> RP[Report]
     PL -- actions --> H{Analyst decides<br/>each action}

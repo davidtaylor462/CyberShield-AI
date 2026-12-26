@@ -1,5 +1,6 @@
 """The supervisor: a fixed LangGraph workflow. Routing is code, not a model."""
 
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -15,16 +16,19 @@ from agents.common.client import AgentFailure, CallRecord, ModelClient
 from agents.common.tools import ToolClient, ToolError
 from agents.hunting.agent import run_hunt
 from agents.log_analysis.agent import run_log_analysis
+from agents.memory.agent import run_comparison
 from agents.response_planning.agent import run_response_planning
 from agents.risk_assessment.agent import run_risk
 from agents.threat_intelligence.agent import run_threat_intel
-from contracts import AgentError, AssetRecord
+from contracts import AgentError, AssetRecord, MemoryReport
 from intelligence.correlation.rules import apply_rules
 from intelligence.evidence import from_asset
 from intelligence.hunting.plan import starting_points
+from intelligence.memory.rules import incident_text, may_raise
 from intelligence.redact import redact
 from intelligence.response.candidates import build_candidates, merge_advice
 from intelligence.risk_engine.score import score
+from orchestration.memory import DatabaseMemoryStore, facts_of, messages
 from orchestration.response import ActionStore, add_facts, execute_approved, verify_approved
 from orchestration.state import InvestigationState, merge_by_id, suspicious_ids
 
@@ -36,9 +40,13 @@ class Deps:
     record_run: Callable[[str, list[CallRecord]], Awaitable[None]]
     actions: ActionStore | None = None  # needed once an investigation is approved
     internal_domains: tuple[str, ...] = ()  # never told to a reputation service
+    memory: DatabaseMemoryStore | None = None
+    simulated: bool = False  # scripted runs recall only what scripted runs marked
 
 
 Update = dict[str, Any]
+MAX_UNMARKED_EVENTS = 50
+RAISED = " Raised to suspicious because it resembles a past incident you marked as a real attack."
 
 
 async def guarded(
@@ -163,6 +171,62 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
         )
         return update
 
+    async def memory_step(state: InvestigationState) -> Update:
+        """Recall marked incidents. Correlation has already decided without them."""
+        if deps.memory is None:
+            return {}
+        alert, conclusion = state["alert"], state["correlation"]
+        wanted = set(suspicious_ids(state))
+        logged = [e for e in state["evidence"] if e.kind == "log_event"]
+        marked = [e for e in logged if e.id in wanted]
+        claimed = conclusion.findings if conclusion else []
+        techniques = [i for finding in claimed for i in finding.technique_ids]
+        try:
+            matches, problem = await deps.memory.find(
+                uuid.UUID(state["investigation_id"]),
+                deps.simulated,
+                facts_of(alert, marked, techniques, deps.internal_domains),
+                incident_text(alert.rule_name, alert.description, messages(marked)),
+            )
+        except Exception as error:
+            reason = redact(f"{type(error).__name__}: {error}")[:500]
+            return {"errors": [AgentError(agent="memory", reason=reason)]}
+        errors = [AgentError(agent="memory", reason=problem)] if problem else []
+        if not matches:
+            return {"errors": errors}
+        if conclusion is None:
+            return {"memory": MemoryReport(matches=matches), "errors": errors}
+
+        events = marked or logged[:MAX_UNMARKED_EVENTS]
+        update = await guarded(
+            deps,
+            state,
+            "memory",
+            "comparison",
+            run_comparison(deps.model, alert, conclusion, events, matches),
+        )
+        output = update.pop("comparison", None)
+        errors += update.pop("errors", [])
+        update |= {"memory": MemoryReport(matches=matches, output=output), "errors": errors}
+        if output and may_raise(
+            conclusion.verdict,
+            output,
+            matches,
+            state["evidence"],
+            log_analysis_failed=state["log_analysis"] is None,
+            alert_names_entity=bool(alert.user or alert.host or alert.source_ip),
+        ):
+            note = f"{conclusion.verdict} raised to suspicious: resembles a confirmed real attack"
+            update["downgrades"] = [*state["downgrades"], note]
+            update["correlation"] = conclusion.model_copy(
+                update={
+                    "verdict": "suspicious",
+                    "confidence": "low",
+                    "summary": conclusion.summary + RAISED,
+                }
+            )
+        return update
+
     async def risk(state: InvestigationState) -> Update:
         conclusion = state["correlation"]
         assets, found, unreachable = await affected_assets(deps.tools, state)
@@ -246,7 +310,9 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
     graph.add_node("risk_agent", risk)
     graph.add_edge(["log_analysis_agent", "threat_intel_agent"], "hunting_agent")
     graph.add_edge("hunting_agent", "correlation_agent")
-    graph.add_edge("correlation_agent", "risk_agent")
+    graph.add_node("memory_step", memory_step)
+    graph.add_edge("correlation_agent", "memory_step")
+    graph.add_edge("memory_step", "risk_agent")
     graph.add_node("response_agent", response)
     graph.add_edge("risk_agent", "response_agent")
     graph.add_node("approval", approval)

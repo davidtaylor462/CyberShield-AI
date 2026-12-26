@@ -19,6 +19,14 @@ from intelligence.response.candidates import candidate_id
 MODEL = "simulated"
 REFERENCE = re.compile(r"^@(alert|log_event|reputation|asset|action):(.+)$")
 Script = dict[str, Any]
+# A script that says nothing about memory finds no reason to raise a verdict.
+NO_COMPARISON = {
+    "findings": [],
+    "uncertainties": [],
+    "next_steps": [],
+    "raise_to_suspicious": False,
+    "evidence_ids": [],
+}
 
 
 def _resolve(value: Any) -> Any:
@@ -60,6 +68,8 @@ class FakeModelClient:
         self.requests.append({"agent": agent, "system": system, "payload": payload})
         script = self._script(payload) if callable(self._script) else self._script
         if agent not in script:
+            if agent == "memory":
+                return NO_COMPARISON
             raise AgentFailure(f"no scripted answer for {agent}", [])
         entry = script[agent]
         if isinstance(entry, BaseException):

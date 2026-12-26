@@ -490,3 +490,145 @@ async def get_report(session: AsyncSession, investigation_id: uuid.UUID) -> dict
         text("SELECT content FROM reports WHERE investigation_id = :id"), {"id": investigation_id}
     )
     return result.scalar()
+
+
+async def mark_state(
+    session: AsyncSession, investigation_id: uuid.UUID
+) -> tuple[bool, dict[str, Any] | None]:
+    """Return (resumable, report). Raises LookupError for an unknown investigation."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT i.resumable, r.content FROM investigations i "
+                "LEFT JOIN reports r ON r.investigation_id = i.id WHERE i.id = :id"
+            ),
+            {"id": investigation_id},
+        )
+    ).first()
+    if row is None:
+        raise LookupError(investigation_id)
+    return row[0], row[1]
+
+
+def _vector(values: list[float] | None) -> str | None:
+    return None if values is None else "[" + ",".join(map(str, values)) + "]"
+
+
+async def save_memory(
+    session: AsyncSession,
+    *,
+    investigation_id: uuid.UUID | None,
+    scope: str,
+    simulated: bool,
+    outcome: str,
+    note: str | None,
+    facts: list[str],
+    content: dict[str, Any],
+    embedding: list[float] | None,
+) -> None:
+    """One memory per investigation: marking again replaces it."""
+    await session.execute(
+        text(
+            "INSERT INTO incident_memory (id, investigation_id, scope, simulated, outcome, "
+            "note, facts, content, embedding) VALUES (:id, :investigation_id, :scope, "
+            ":simulated, :outcome, :note, :facts, CAST(:content AS jsonb), "
+            "CAST(:embedding AS vector)) ON CONFLICT (investigation_id) DO UPDATE SET "
+            "outcome = EXCLUDED.outcome, note = EXCLUDED.note, facts = EXCLUDED.facts, "
+            "content = EXCLUDED.content, marked_at = now(), "
+            # The embedded text never changes, so a model that is away erases nothing.
+            "embedding = COALESCE(EXCLUDED.embedding, incident_memory.embedding)"
+        ),
+        {
+            "id": uuid.uuid4(),
+            "investigation_id": investigation_id,
+            "scope": scope,
+            "simulated": simulated,
+            "outcome": outcome,
+            "note": note,
+            "facts": facts,
+            "content": json.dumps(content),
+            "embedding": _vector(embedding),
+        },
+    )
+
+
+async def delete_memory(session: AsyncSession, investigation_id: uuid.UUID) -> bool:
+    result = await session.execute(
+        text("DELETE FROM incident_memory WHERE investigation_id = :id RETURNING id"),
+        {"id": investigation_id},
+    )
+    return result.first() is not None
+
+
+async def get_mark(session: AsyncSession, investigation_id: uuid.UUID) -> dict[str, Any] | None:
+    result = await session.execute(
+        text("SELECT outcome, note, marked_at FROM incident_memory WHERE investigation_id = :id"),
+        {"id": investigation_id},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else None
+
+
+async def find_memories(
+    session: AsyncSession,
+    investigation_id: uuid.UUID,
+    simulated: bool,
+    facts: list[str],
+    embedding: list[float] | None,
+    min_similarity: float,
+) -> list[dict[str, Any]]:
+    """Memories sharing a fact or worded alike. Reruns of the same alert are left out."""
+    resumable, alert_id = (
+        await session.execute(
+            text("SELECT resumable, alert_id FROM investigations WHERE id = :id"),
+            {"id": investigation_id},
+        )
+    ).one()
+    similarity = "1 - (m.embedding <=> CAST(:embedding AS vector))"
+    result = await session.execute(
+        text(
+            "SELECT m.investigation_id, m.outcome, m.note, m.marked_at, m.facts, m.content, "
+            f"{similarity} AS similarity FROM incident_memory m "
+            "LEFT JOIN investigations i ON i.id = m.investigation_id "
+            "WHERE m.scope = :scope AND m.simulated = :simulated "
+            "AND i.alert_id IS DISTINCT FROM :alert_id "
+            f"AND (m.facts && CAST(:facts AS text[]) OR {similarity} >= :minimum)"
+        ),
+        {
+            "scope": "live" if resumable else str(investigation_id),
+            "simulated": simulated,
+            "alert_id": alert_id,
+            "facts": facts,
+            "embedding": _vector(embedding),
+            "minimum": min_similarity,
+        },
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def actions_of(
+    session: AsyncSession, investigation_ids: list[uuid.UUID]
+) -> list[dict[str, Any]]:
+    result = await session.execute(
+        text(
+            "SELECT investigation_id, action, target, decision, execution_status, verification "
+            "FROM response_actions WHERE investigation_id = ANY(:ids) ORDER BY position"
+        ),
+        {"ids": investigation_ids},
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def has_embeddings(
+    session: AsyncSession, investigation_id: uuid.UUID, simulated: bool
+) -> bool:
+    """Whether any memory this investigation may recall can be compared by wording."""
+    result = await session.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM incident_memory m JOIN investigations i "
+            "ON i.id = :id WHERE m.embedding IS NOT NULL AND m.simulated = :simulated "
+            "AND m.scope = CASE WHEN i.resumable THEN 'live' ELSE i.id::text END)"
+        ),
+        {"id": investigation_id, "simulated": simulated},
+    )
+    return bool(result.scalar_one())
