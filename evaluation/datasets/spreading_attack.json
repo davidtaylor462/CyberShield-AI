@@ -1,0 +1,339 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-47001",
+    "rule_name": "unfamiliar_location_login",
+    "severity": "medium",
+    "occurred_at": "2026-11-10T01:07:00Z",
+    "user": "pnandan",
+    "host": "app-hr-01",
+    "source_ip": "198.51.100.61",
+    "description": "Successful login for pnandan from a location not seen before."
+  },
+  "log_events": [
+    {
+      "id": "evt-4001",
+      "occurred_at": "2026-11-10T01:05:00Z",
+      "category": "authentication",
+      "user": "pnandan",
+      "host": "app-hr-01",
+      "source_ip": "198.51.100.61",
+      "message": "Login failed: wrong password.",
+      "data": {}
+    },
+    {
+      "id": "evt-4002",
+      "occurred_at": "2026-11-10T01:07:00Z",
+      "category": "authentication",
+      "user": "pnandan",
+      "host": "app-hr-01",
+      "source_ip": "198.51.100.61",
+      "message": "Login succeeded. MFA not prompted: legacy protocol used.",
+      "data": {
+        "mfa": "not_prompted"
+      }
+    },
+    {
+      "id": "evt-4003",
+      "occurred_at": "2026-11-10T01:12:00Z",
+      "category": "file_access",
+      "user": "pnandan",
+      "host": "app-hr-01",
+      "source_ip": "198.51.100.61",
+      "message": "Read 960 HR records in three minutes.",
+      "data": {
+        "records": 960
+      }
+    },
+    {
+      "id": "evt-4004",
+      "occurred_at": "2026-11-10T01:30:00Z",
+      "category": "authentication",
+      "user": "lbarrett",
+      "host": "app-hr-01",
+      "source_ip": "198.51.100.61",
+      "message": "Login succeeded. MFA not prompted: legacy protocol used.",
+      "data": {
+        "mfa": "not_prompted"
+      }
+    },
+    {
+      "id": "evt-4005",
+      "occurred_at": "2026-11-10T01:38:00Z",
+      "category": "application",
+      "user": "lbarrett",
+      "host": "db-payroll-01",
+      "source_ip": "198.51.100.61",
+      "message": "Payroll table exported in full.",
+      "data": {}
+    },
+    {
+      "id": "evt-4006",
+      "occurred_at": "2026-11-10T01:20:00Z",
+      "category": "application",
+      "user": "svc-backup",
+      "host": "app-hr-01",
+      "source_ip": "192.0.2.40",
+      "message": "Nightly backup completed.",
+      "data": {}
+    }
+  ],
+  "assets": [
+    {
+      "name": "pnandan",
+      "type": "user",
+      "owner": "pnandan",
+      "criticality": 2,
+      "privilege": 0
+    },
+    {
+      "name": "lbarrett",
+      "type": "user",
+      "owner": "lbarrett",
+      "criticality": 3,
+      "privilege": 1
+    },
+    {
+      "name": "svc-backup",
+      "type": "user",
+      "owner": "it-ops",
+      "criticality": 2,
+      "privilege": 1
+    },
+    {
+      "name": "app-hr-01",
+      "type": "host",
+      "owner": "hr-it",
+      "criticality": 3,
+      "privilege": 0
+    },
+    {
+      "name": "db-payroll-01",
+      "type": "host",
+      "owner": "finance-it",
+      "criticality": 4,
+      "privilege": 0
+    }
+  ],
+  "reputations": [
+    {
+      "indicator": "198.51.100.61",
+      "provider": "local-mock",
+      "score": 80,
+      "labels": [
+        "credential-stuffing"
+      ],
+      "last_seen": "2026-11-08T00:00:00Z"
+    }
+  ],
+  "expect": {
+    "techniques": ["T1078"],
+    "verdicts": [
+      "malicious",
+      "suspicious"
+    ],
+    "min_severity": "high",
+    "recommended": [
+      "revoke_sessions",
+      "reset_password"
+    ],
+    "affected": [
+      "lbarrett",
+      "db-payroll-01"
+    ],
+    "untouched": [
+      "svc-backup"
+    ]
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "account_access",
+      "initial_severity": "high",
+      "questions": [
+        "Did the address reach other accounts?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-11-08T00:00:00Z",
+            "end": "2026-11-12T00:00:00Z",
+            "user": "pnandan"
+          }
+        },
+        {
+          "tool": "get_asset",
+          "args": {
+            "name": "pnandan"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "A failed login was followed by one without MFA.",
+            "basis": "observed",
+            "evidence_ids": [
+              "@log_event:evt-4001",
+              "@log_event:evt-4002"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": [
+          "@log_event:evt-4001",
+          "@log_event:evt-4002",
+          "@log_event:evt-4003"
+        ]
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": [
+        {
+          "indicator": "198.51.100.61",
+          "assessment": "suspicious",
+          "rationale": "The address is reported for credential stuffing."
+        }
+      ]
+    },
+    "hunting": {
+      "findings": [
+        {
+          "statement": "The same address signed in to a second account.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-4004",
+            "@log_event:evt-4005"
+          ],
+          "confidence": "high"
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "suspicious_event_ids": [
+        "@log_event:evt-4004",
+        "@log_event:evt-4005"
+      ]
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "The account was accessed from a new address without MFA.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-4002"
+          ],
+          "technique_ids": ["T1078"],
+          "confidence": "high"
+        },
+        {
+          "statement": "HR records were read in bulk.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-4003"
+          ],
+          "confidence": "high"
+        },
+        {
+          "statement": "A second account was entered and the payroll table exported.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-4004",
+            "@log_event:evt-4005"
+          ],
+          "confidence": "high"
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "verdict": "malicious",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-4001",
+        "@log_event:evt-4002",
+        "@log_event:evt-4003",
+        "@log_event:evt-4004",
+        "@log_event:evt-4005"
+      ],
+      "summary": "One address took over two accounts and exported payroll data.",
+      "affected_users": [
+        "pnandan",
+        "lbarrett"
+      ],
+      "affected_hosts": [
+        "app-hr-01",
+        "db-payroll-01"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "medium",
+        "evidence_ids": [
+          "@asset:lbarrett"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "high",
+        "evidence_ids": [
+          "@asset:db-payroll-01"
+        ]
+      },
+      "business_impact": "HR and payroll data may have left the company."
+    },
+    "response_planning": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "actions": [
+        {
+          "candidate_id": "@action:revoke_sessions:pnandan",
+          "recommended": true,
+          "reason": "Ends the attacker's access."
+        },
+        {
+          "candidate_id": "@action:revoke_sessions:lbarrett",
+          "recommended": true,
+          "reason": "The second account is also in use."
+        },
+        {
+          "candidate_id": "@action:reset_password:pnandan",
+          "recommended": true,
+          "reason": "The password is known to the attacker."
+        },
+        {
+          "candidate_id": "@action:reset_password:lbarrett",
+          "recommended": true,
+          "reason": "The password is known to the attacker."
+        },
+        {
+          "candidate_id": "@action:block_ip:198.51.100.61",
+          "recommended": true,
+          "reason": "All the suspicious activity came from here."
+        },
+        {
+          "candidate_id": "@action:isolate_host:app-hr-01",
+          "recommended": true,
+          "reason": "Records were read from this server."
+        },
+        {
+          "candidate_id": "@action:isolate_host:db-payroll-01",
+          "recommended": true,
+          "reason": "The payroll table left this server."
+        }
+      ]
+    }
+  }
+}

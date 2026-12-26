@@ -1,6 +1,6 @@
 # Architecture
 
-## Built (milestones 1 and 2)
+## Built (milestones 1 to 3)
 
 ```mermaid
 flowchart LR
@@ -12,6 +12,7 @@ flowchart LR
     G --> C[Claude API]
     G --> L[Logs MCP]
     G --> T[Threat intel MCP<br/>mock provider]
+    T -. with a key, public indicators only .-> X[VirusTotal<br/>AbuseIPDB<br/>OTX]
     G --> A[Assets MCP]
     G -- approved actions only --> E[Response MCP<br/>simulated environment]
     E --> P
@@ -28,8 +29,9 @@ flowchart TD
     I[Ingest and validate alert] --> TR[Triage]
     TR --> LA[Log analysis]
     TR --> TI[Threat intelligence]
-    LA --> CO[Correlation]
-    TI --> CO
+    LA --> HU[Hunting<br/>code searches, Claude judges]
+    TI --> HU
+    HU --> CO[Correlation<br/>+ ATT&CK labels]
     CO --> V[Validate citations<br/>and verdict rules]
     V --> RS[Risk assessment]
     RS --> PL[Response planning<br/>code offers, Claude advises]
@@ -84,12 +86,12 @@ The layout from the master specification. Directories are created when first use
 ```text
 apps/api/            apps/dashboard/
 agents/              alert_triage, log_analysis, threat_intelligence, attack_correlation,
-                     risk_assessment, response_planning
+                     risk_assessment, response_planning, hunting
 orchestration/       graph.py, state.py, runner.py, checkpoints.py
 mcp_servers/         logs, threat_intelligence, assets, response
 contracts/           shared Pydantic types
 database/            migrations and queries
-intelligence/        evidence, correlation, risk_engine, response, report
+intelligence/        evidence, correlation, risk_engine, response, report, hunting, attack, sharing
 infrastructure/      docker
 evaluation/          datasets (the scenarios), evaluators
 tests/               unit, integration, agents, end_to_end

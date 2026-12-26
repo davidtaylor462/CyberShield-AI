@@ -30,6 +30,18 @@ class Finding(BaseModel):
     confidence: Level
 
 
+class Technique(BaseModel):
+    """A MITRE ATT&CK technique."""
+
+    id: str
+    name: str
+    tactic: str
+
+
+class CorrelationFinding(Finding):
+    technique_ids: list[str] = Field(default_factory=list)
+
+
 class AgentOutput(BaseModel):
     """Common part of every agent's answer."""
 
@@ -59,6 +71,7 @@ class ThreatIntelOutput(AgentOutput):
 
 
 class CorrelationOutput(AgentOutput):
+    findings: list[CorrelationFinding]  # type: ignore[assignment]
     verdict: Verdict
     confidence: Level
     timeline_event_ids: list[str]

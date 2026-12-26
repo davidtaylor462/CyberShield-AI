@@ -96,3 +96,4 @@ class Indicator(BaseModel):
 
     kind: Literal["ip", "domain", "hash"]
     value: str
+    shareable: bool = False  # may be sent to an outside reputation service

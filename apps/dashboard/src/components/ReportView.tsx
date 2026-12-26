@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { Finding, Report } from '../types'
+import { AlsoAffected } from './AlsoAffected'
+import { TacticSummary, TechniqueLink } from './Techniques'
 import { label, time, words } from './text'
+
+const SOURCES: Record<string, string> = {
+  abuseipdb: 'AbuseIPDB',
+  virustotal: 'VirusTotal',
+  otx: 'OTX',
+}
 
 function Cite({ id, selected, onPick }: { id: string; selected: boolean; onPick: () => void }) {
   return (
@@ -60,6 +68,13 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
         </span>
         {item.evidence_ids.map(cite)}
       </p>
+      {item.techniques && item.techniques.length > 0 && (
+        <p className="mt-1 flex flex-wrap gap-x-3 text-sm">
+          {item.techniques.map((technique) => (
+            <TechniqueLink key={technique.id} technique={technique} />
+          ))}
+        </p>
+      )}
     </li>
   )
 
@@ -67,6 +82,7 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
     <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-8">
         <p className="max-w-prose text-lg">{report.summary}</p>
+        {report.hunt && <AlsoAffected hunt={report.hunt} cite={cite} />}
         {ratings && (
           <section>
             <h2 className="heading">Business impact</h2>
@@ -105,6 +121,7 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
             ))}
           </ol>
         </section>
+        <TacticSummary findings={report.findings} />
         <section>
           <h2 className="heading">Findings</h2>
           {report.findings.length === 0 && <p className="text-muted">No findings.</p>}
@@ -116,6 +133,12 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
           title="Agents that failed"
           items={report.errors.map((e) => `${words(e.agent)}: ${e.reason}`)}
         />
+        {report.reputation_sources && report.reputation_sources.length > 0 && (
+          <p className="text-sm text-muted">
+            Reputation checked with{' '}
+            {report.reputation_sources.map((name) => SOURCES[name] ?? name).join(', ')}.
+          </p>
+        )}
         <p className="text-sm text-muted">
           {report.usage.calls} model calls, {report.usage.input_tokens} input and{' '}
           {report.usage.output_tokens} output tokens,{' '}

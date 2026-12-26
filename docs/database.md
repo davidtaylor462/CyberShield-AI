@@ -29,4 +29,6 @@ LangGraph's checkpoint tables are created and owned by `langgraph-checkpoint-pos
 
 Database roles: `app` for the API, `tools_ro` for the read-only MCP servers with `SELECT` on `log_events` and `assets`, and `responder` for the response server, which reads `response_actions` and `assets` and inserts into `environment_state`.
 
+Milestone 3 adds no table: hunting results and technique labels are part of the report.
+
 A later milestone adds pgvector tables for incident and knowledge retrieval (milestone 4).

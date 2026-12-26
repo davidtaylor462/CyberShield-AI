@@ -153,3 +153,16 @@ async def test_loading_a_scenario_resets_its_state(api, urls):
     assert sql(urls, "SELECT count(*) FROM environment_state") == [(4,)]
     await paused(api)
     assert sql(urls, "SELECT count(*) FROM environment_state") == [(0,)]
+
+
+async def test_paused_investigation_without_hunt_state_resumes(api, urls):
+    detail = await paused(api)
+    # A checkpoint written before hunting existed has no such channel.
+    sql(urls, "DELETE FROM checkpoint_blobs WHERE channel = 'hunt'")
+    sql(
+        urls,
+        "UPDATE checkpoints SET checkpoint = checkpoint #- '{channel_versions,hunt}' "
+        "#- '{channel_values,hunt}'",
+    )
+    done, _ = await finish(api, detail)
+    assert done["status"] == "completed", done["error"]

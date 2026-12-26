@@ -34,12 +34,18 @@ def from_log_event(event: LogEvent) -> Evidence:
 
 def from_reputation(reputation: Reputation) -> Evidence:
     labels = ", ".join(reputation.labels) or "no labels"
+    # The mock keeps its original key; each real source's answer is separate evidence.
+    mock = reputation.provider == "local-mock"
+    key = reputation.indicator if mock else f"{reputation.provider}:{reputation.indicator}"
     return Evidence(
-        id=evidence_id("reputation", reputation.indicator),
+        id=evidence_id("reputation", key),
         kind="reputation",
         category="reputation",
         observed_at=reputation.last_seen,
-        summary=f"{reputation.indicator}: score {reputation.score} ({labels})",
+        summary=(
+            f"{reputation.indicator}: score {reputation.score} ({labels}), "
+            f"from {reputation.provider}"
+        ),
         data=reputation.model_dump(mode="json"),
     )
 

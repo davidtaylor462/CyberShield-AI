@@ -41,12 +41,19 @@ def create_app(
             async with (
                 checkpointer(settings.database_url) as saver,
                 McpToolClient(
-                    settings.tools_database_url, settings.responder_database_url
+                    settings.tools_database_url,
+                    settings.responder_database_url,
+                    sources=settings.sources(),
                 ) as tools,
             ):
-                graph = build_graph(
-                    Deps(model_client, tools, recorder(engine), DatabaseActionStore(engine)), saver
+                deps = Deps(
+                    model_client,
+                    tools,
+                    recorder(engine),
+                    DatabaseActionStore(engine),
+                    settings.internal_domain_list(),
                 )
+                graph = build_graph(deps, saver)
                 app.state.tools = tools
                 app.state.runner = Runner(engine, graph)
                 await app.state.runner.resume_unfinished()

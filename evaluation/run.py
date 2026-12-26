@@ -45,14 +45,20 @@ async def evaluate(runs: int, fake: bool, names: tuple[str, ...] = scenarios.NAM
     try:
         async with (
             checkpointer(settings.database_url) as saver,
-            McpToolClient(settings.tools_database_url, settings.responder_database_url) as tools,
+            McpToolClient(
+                settings.tools_database_url,
+                settings.responder_database_url,
+                sources=settings.sources(),
+            ) as tools,
         ):
-            runner = Runner(
-                engine,
-                build_graph(
-                    Deps(model, tools, recorder(engine), DatabaseActionStore(engine)), saver
-                ),
+            deps = Deps(
+                model,
+                tools,
+                recorder(engine),
+                DatabaseActionStore(engine),
+                settings.internal_domain_list(),
             )
+            runner = Runner(engine, build_graph(deps, saver))
             for name in names:
                 for number in range(1, runs + 1):
                     row, ok = await _one(engine, runner, name, number)

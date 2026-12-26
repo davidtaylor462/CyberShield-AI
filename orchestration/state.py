@@ -8,6 +8,7 @@ from contracts import (
     Alert,
     CorrelationOutput,
     Evidence,
+    HuntReport,
     LogAnalysisOutput,
     PlannedAction,
     RiskAssessment,
@@ -31,9 +32,18 @@ class InvestigationState(TypedDict):
     evidence: Annotated[list[Evidence], merge_by_id]
     log_analysis: LogAnalysisOutput | None
     threat_intel: ThreatIntelOutput | None
+    hunt: HuntReport | None
     correlation: CorrelationOutput | None
     risk: RiskAssessment | None
     actions: list[PlannedAction]
     response_note: str | None
     downgrades: list[str]
     errors: Annotated[list[AgentError], operator.add]
+
+
+def suspicious_ids(state: InvestigationState) -> list[str]:
+    """What log analysis marked, plus what hunting marked."""
+    logs, hunt = state["log_analysis"], state.get("hunt")  # absent in older checkpoints
+    ids = list(logs.suspicious_event_ids) if logs else []
+    ids += hunt.summary.event_ids if hunt else []
+    return list(dict.fromkeys(ids))

@@ -22,6 +22,7 @@ EFFORT = {
     "triage": "low",
     "log_analysis": "medium",
     "threat_intelligence": "low",
+    "hunting": "medium",
     "correlation": "medium",
     "risk": "low",
     "response_planning": "medium",

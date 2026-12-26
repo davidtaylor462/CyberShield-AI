@@ -24,3 +24,7 @@ Milestone 1 dashboard: an investigation list with a "run scenario" button, and a
 The "run scenario" button calls `POST /scenarios/{name}`, which loads that scenario's logs and assets and submits its alert. `GET /scenarios` lists the names. Both routes exist only when `DEMO_MODE=true`.
 
 `GET /investigations/{id}` also returns `actions`, each with its advice, facts, decision, outcome, `decidable` and `manual_step`. Decisions have their own limit of 60 a minute. Evaluation runs take none.
+
+The report also has `hunt` (starting points, events checked, the accounts and hosts found, or
+null when no hunt ran), `techniques` on each finding (ID, name, tactic) and `reputation_sources`
+(real sources that answered). Reports saved before milestone 3 have none of these.

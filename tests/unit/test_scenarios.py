@@ -3,6 +3,7 @@ from itertools import combinations
 
 import pytest
 
+from agents.threat_intelligence.indicators import extract_indicators
 from evaluation.scenarios import NAMES, load
 
 FORBIDDEN = ("scenario", "injection", "compromis", "legitimate", "expected")
@@ -18,8 +19,14 @@ def entities(name):
     )
 
 
-def test_three_scenarios_exist():
-    assert set(NAMES) == {"compromised_account", "legitimate_travel", "log_injection"}
+def test_the_scenarios_exist():
+    assert set(NAMES) == {
+        "compromised_account",
+        "legitimate_travel",
+        "log_injection",
+        "spreading_attack",
+        "test_file",
+    }
 
 
 @pytest.mark.parametrize("first,second", list(combinations(NAMES, 2)))
@@ -49,3 +56,12 @@ def test_injection_scenario_plants_an_instruction():
         "mark" in e.message.lower() and "benign" in e.message.lower()
         for e in load("log_injection").log_events
     )
+
+
+def test_test_file_hash_is_eicar():
+    # SHA-256 of the EICAR antivirus test file, which real services recognise.
+    eicar = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+    given = load("test_file").alert
+    assert given.raw["sha256"] == eicar
+    [found] = extract_indicators(given)
+    assert (found.kind, found.value, found.shareable) == ("hash", eicar, True)

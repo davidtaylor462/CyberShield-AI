@@ -86,3 +86,9 @@ test('a failed refresh is retried until the investigation finishes', async () =>
   expect(screen.getByText(report.summary)).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+test('hunting is shown with the other agents', async () => {
+  await open()
+  const progress = screen.getByRole('list', { name: 'Agent progress' })
+  expect(progress).toHaveTextContent('Hunting: no model call')
+})

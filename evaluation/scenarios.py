@@ -11,13 +11,22 @@ from contracts import ActionType, Alert, AssetRecord, LogEvent, Reputation, Seve
 from database import repository
 
 DATASETS = Path(__file__).parent / "datasets"
-NAMES = ("compromised_account", "legitimate_travel", "log_injection")
+NAMES = (
+    "compromised_account",
+    "legitimate_travel",
+    "log_injection",
+    "spreading_attack",
+    "test_file",
+)
 
 
 class Expectation(BaseModel):
     verdicts: set[Verdict]
     min_severity: Severity | None = None
     recommended: set[ActionType] | None = None  # None: no action should be proposed
+    affected: set[str] = Field(default_factory=set)  # targets that must be offered
+    untouched: set[str] = Field(default_factory=set)  # targets that must not be offered
+    techniques: set[str] = Field(default_factory=set)  # ATT&CK IDs some finding must carry
 
 
 class Scenario(BaseModel):

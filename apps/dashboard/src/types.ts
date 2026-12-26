@@ -76,12 +76,31 @@ export interface Evidence {
   data: Record<string, unknown>
 }
 
+export interface Technique {
+  id: string
+  name: string
+  tactic: string
+}
+
+export interface Pivot {
+  field: 'source_ip' | 'user' | 'host'
+  value: string
+}
+
+export interface Hunt {
+  pivots: Pivot[]
+  events_checked: number
+  event_ids: string[]
+  found: { kind: 'user' | 'host'; name: string; evidence_ids: string[]; found_by: Pivot[] }[]
+}
+
 export interface Finding {
   agent: string
   statement: string
   basis: 'observed' | 'inferred'
   evidence_ids: string[]
   confidence: Level
+  techniques?: Technique[]
 }
 
 export interface Rating {
@@ -121,4 +140,6 @@ export interface Report {
     by_model: Record<string, unknown>
   }
   simulated: boolean
+  hunt?: Hunt | null
+  reputation_sources?: string[]
 }

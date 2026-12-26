@@ -11,6 +11,7 @@ const AGENTS = [
   'triage',
   'log_analysis',
   'threat_intelligence',
+  'hunting',
   'correlation',
   'risk',
   'response_planning',

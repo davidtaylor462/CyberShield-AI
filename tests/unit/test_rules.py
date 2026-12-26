@@ -1,4 +1,4 @@
-from contracts import CorrelationOutput, Evidence, Finding
+from contracts import CorrelationFinding, CorrelationOutput, Evidence
 from intelligence.correlation.rules import apply_rules
 
 
@@ -15,7 +15,7 @@ SUBJECT = {"alert_names_entity": True, "log_analysis_failed": False}
 
 
 def finding(*ids, basis="observed"):
-    return Finding(statement="s", basis=basis, evidence_ids=list(ids), confidence="high")
+    return CorrelationFinding(statement="s", basis=basis, evidence_ids=list(ids), confidence="high")
 
 
 def output(*findings, verdict="malicious", timeline=()):
@@ -81,3 +81,21 @@ def test_alert_without_entities_forces_inconclusive():
         output(verdict="benign"), EVIDENCE, alert_names_entity=False, log_analysis_failed=False
     )
     assert result.verdict == "inconclusive" and notes
+
+
+def labelled(*ids, techniques):
+    return finding(*ids).model_copy(update={"technique_ids": techniques})
+
+
+def test_unknown_technique_removed_and_noted():
+    claim = labelled("ev-auth", "ev-file", techniques=["T1078", "T9999", "T1078"])
+    result, notes = apply_rules(output(claim, verdict="suspicious"), EVIDENCE, **SUBJECT)
+    assert result.findings[0].technique_ids == ["T1078"]
+    assert any("1 technique label" in note for note in notes)
+
+
+def test_finding_without_log_event_loses_techniques():
+    claims = [labelled("ev-rep", techniques=["T1078"]), labelled("ev-nope", techniques=["T1110"])]
+    result, notes = apply_rules(output(*claims, verdict="suspicious"), EVIDENCE, **SUBJECT)
+    assert [f.technique_ids for f in result.findings] == [[], []]
+    assert any("2 technique label" in note for note in notes)

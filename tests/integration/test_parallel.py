@@ -54,11 +54,16 @@ def responses():
         "search_events": {"events": [EVENT]},
         "get_asset": {"asset": ASSET},
         "check_ip": {
-            "indicator": "198.51.100.23",
-            "provider": "m",
-            "score": 1,
-            "labels": [],
-            "last_seen": None,
+            "results": [
+                {
+                    "indicator": "198.51.100.23",
+                    "provider": "m",
+                    "score": 1,
+                    "labels": [],
+                    "last_seen": None,
+                }
+            ],
+            "skipped": [],
         },
     }
 

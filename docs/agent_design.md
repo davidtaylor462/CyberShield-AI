@@ -91,6 +91,21 @@ only for `malicious` or `suspicious` results, and only from log analysis's
 left out is still offered. The graph then pauses; execution and verification are plain code.
 `count_events` (logs) and `execute_action` (response) are called by code, never offered to a model.
 
+## Hunting (milestone 3)
+
+Runs only when log analysis marked log events. Code takes their addresses, users and hosts (at
+most 10) and searches each once over a 7-day window starting 3 days before the earliest, keeping
+attack-time events when the 100-row limit cuts. Events naming a user or host not yet involved (at
+most 100) go to one structured call (effort `medium`, no tools), which returns the IDs that belong
+to the attack. Unoffered IDs are dropped. Marked events count like log analysis's own: for risk,
+response candidates and planning. `search_events` also takes `first` and reports `truncated`.
+
+## ATT&CK labels (milestone 3)
+
+Correlation may put `technique_ids` on a finding, from a list in `intelligence/attack/`. Code drops
+IDs not on the list and every label on a finding that cites no log event. Labels do not change the
+verdict or score.
+
 ## Claude client
 
 - One wrapper in `agents/common/`, used by every agent.

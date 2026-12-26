@@ -2,7 +2,7 @@
 
 ## Assets
 
-API credential for Claude (and later threat-intel providers), alert and log data, investigation conclusions, the audit trail, and later the ability to run response actions.
+API credentials for Claude and the reputation services, alert and log data, investigation conclusions, the audit trail, and later the ability to run response actions.
 
 ## Untrusted input
 
@@ -16,7 +16,9 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | Injection talks the verdict down to `benign` | Nothing is closed or acted on automatically; the report always shows the alert's original severity beside the verdict; injection scenario in tests |
 | Invented evidence | Only code creates evidence; unknown citations are removed |
 | Broad or abusive tool queries | No query language; validated arguments; time window, row limit and call limit; read-only database role |
-| Indicators leaking to third parties | Private and reserved addresses never sent; milestone 1 provider is local |
+| Indicators leaking to third parties | Real sources are off without a key. Only public addresses, domains written as such and not internal, and hashes from hash fields (not password, key or certificate ones) are sent; host name only, no paths |
+| Reputation keys leaking | Passed only to the threat-intelligence server process; errors report a status or type, never the request |
+| Hostile or broken reputation answer | Strictly parsed; anything unexpected is "skipped", never a clean score; redirects not followed |
 | Secrets in logs or the repository | Secrets from environment only; `.env` ignored; log redaction; `.env.example` holds names only |
 | Stored script in the dashboard | React escaping; no raw HTML rendering; indicators shown as text, not links |
 | Unauthorised API use | Bearer token, localhost binding, body size and rate limits |
@@ -26,4 +28,4 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 
 ## Residual risk
 
-A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.
+A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer; hunting widens this to accounts that share an address or host with the attacker. A reputation service learns which public indicators are being investigated. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.

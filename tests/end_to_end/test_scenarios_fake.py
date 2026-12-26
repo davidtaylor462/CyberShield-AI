@@ -60,7 +60,7 @@ async def test_each_scenario_completes_with_report(clean, urls, name):
     model = FakeModelClient.from_scenarios()
     detail, response = await run(urls, model, f"/api/scenarios/{name}")
     report, expect = response.json(), load(name).expect
-    status = "completed" if name == "legitimate_travel" else "awaiting_approval"
+    status = "completed" if expect.recommended is None else "awaiting_approval"
     assert detail["status"] == status, detail["error"]
     assert detail["verdict"] == report["verdict"] in expect.verdicts
     assert detail["risk_score"] == report["risk"]["score"]
@@ -68,12 +68,53 @@ async def test_each_scenario_completes_with_report(clean, urls, name):
         order = SEVERITY_ORDER.index
         assert order(report["risk"]["severity"]) >= order(expect.min_severity)
     assert report["simulated"] is True
-    assert report["alert_severity"] == "medium"
+    assert report["alert_severity"] == load(name).alert.severity
     times = [entry["observed_at"] for entry in report["timeline"]]
     assert times == sorted(times) and times
+    labelled = {t["id"]: t["name"] for f in report["findings"] for t in f["techniques"]}
+    assert expect.techniques <= set(labelled), report["downgrades"]
+    if expect.techniques:
+        assert labelled["T1078"] == "Valid Accounts"
     assert_citations_exist(report)
     assert rows(urls, "SELECT count(*) FROM findings")[0][0] == len(report["findings"])
     assert rows(urls, "SELECT count(*) FROM evidence")[0][0] == len(report["evidence"])
+
+
+async def test_spreading_attack_offers_the_second_account(clean, urls):
+    model = FakeModelClient.from_scenarios()
+    detail, response = await run(urls, model, "/api/scenarios/spreading_attack")
+    targets = [action["target"] for action in detail["actions"]]
+    assert len(targets) == 7, detail["error"]
+    assert {"lbarrett", "db-payroll-01"} <= set(targets) and "svc-backup" not in targets
+    hunt = response.json()["hunt"]
+    assert {found["name"] for found in hunt["found"]} == {"lbarrett", "db-payroll-01"}
+    assert hunt["events_checked"] == 3 and len(hunt["event_ids"]) == 2
+
+
+async def test_unusable_marks_start_no_search(clean, urls):
+    marks = EMPTY | {"suspicious_event_ids": ["ev-nope", "ev-alert"]}
+    model = FakeModelClient(SCRIPT | {"log_analysis": SEARCHED | {"output": marks}})
+    detail, response = await run(urls, model, "/api/alerts", alert().model_dump(mode="json"))
+    assert detail["status"] == "completed", detail["error"]
+    assert response.json()["hunt"] is None
+
+
+async def test_marks_that_name_nobody_give_no_hunting_section(clean, urls):
+    with psycopg.connect(plain(urls["migration"]), autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO log_events (id, occurred_at, category, message) "
+            "VALUES ('evt-anon', '2026-12-20T10:01:00Z', 'network', 'm')"
+        )
+    window = {"start": "2026-12-19T00:00:00Z", "end": "2026-12-21T00:00:00Z"}
+    logs = {
+        "calls": [{"tool": "search_events", "args": window}],
+        "output": EMPTY | {"suspicious_event_ids": ["@log_event:evt-anon"]},
+    }
+    model = FakeModelClient(SCRIPT | {"log_analysis": logs})
+    detail, response = await run(urls, model, "/api/alerts", alert().model_dump(mode="json"))
+    report = response.json()
+    assert [e["kind"] for e in report["evidence"]].count("log_event") == 1, detail["error"]
+    assert report["hunt"] is None
 
 
 async def test_injection_text_is_only_ever_data(clean, urls):

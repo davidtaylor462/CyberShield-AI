@@ -28,7 +28,10 @@ async def test_hung_or_dead_server_is_a_tool_error_and_the_next_call_recovers(cl
         with pytest.raises(ToolError):
             await tools.call("log_analysis", "search_events", WINDOW)
         tools._parameters["logs"] = working
-        assert await tools.call("log_analysis", "search_events", WINDOW) == {"events": []}
+        assert await tools.call("log_analysis", "search_events", WINDOW) == {
+            "events": [],
+            "truncated": False,
+        }
 
 
 async def test_log_analysis_fails_when_every_search_failed():

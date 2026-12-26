@@ -10,11 +10,14 @@ from contracts import (
     AgentOutput,
     Evidence,
     Finding,
+    HuntSummary,
     Level,
     RiskAssessment,
     Severity,
+    Technique,
     Verdict,
 )
+from intelligence.attack.catalogue import load
 from intelligence.correlation.rules import clean_findings
 
 SECTIONS = (
@@ -27,6 +30,7 @@ SECTIONS = (
 
 class ReportFinding(Finding):
     agent: str
+    techniques: list[Technique] = []
 
 
 class TimelineEntry(BaseModel):
@@ -59,6 +63,8 @@ class Report(BaseModel):
     downgrades: list[str]
     usage: Usage
     simulated: bool
+    hunt: HuntSummary | None = None
+    reputation_sources: list[str] = []  # real sources that answered
 
 
 def build_report(
@@ -73,13 +79,19 @@ def build_report(
     outputs: list[tuple[str, AgentOutput]] = [
         (agent, state[key]) for agent, key in SECTIONS if state[key] is not None
     ]
+    if hunt := state.get("hunt"):
+        outputs.append(("hunting", hunt.output))
     if risk.ratings:
         outputs.append(("risk", risk.ratings))
 
     findings: list[ReportFinding] = []
     for agent, output in outputs:
         cleaned, _ = clean_findings(output.findings, known)
-        findings += [ReportFinding(agent=agent, **f.model_dump()) for f in cleaned]
+        for item in cleaned:
+            # Only correlation labels findings, and apply_rules has checked the labels.
+            techniques = [load()[i] for i in getattr(item, "technique_ids", []) if i in load()]
+            values = item.model_dump(exclude={"technique_ids"})
+            findings.append(ReportFinding(agent=agent, techniques=techniques, **values))
 
     alert = state["alert"]
     gaps = []
@@ -112,4 +124,12 @@ def build_report(
         downgrades=downgrades,
         usage=usage,
         simulated=simulated,
+        hunt=hunt.summary if hunt else None,
+        reputation_sources=sorted(
+            {
+                str(item.data["provider"])
+                for item in evidence
+                if item.kind == "reputation" and item.data.get("provider") != "local-mock"
+            }
+        ),
     )

@@ -34,11 +34,16 @@ Status on 2026-12-25: built and passing with scripted answers. **Not evaluated o
 model**, and milestone 1's real-model runs above are still outstanding. Design:
 [milestone 2](superpowers/specs/2026-12-25-milestone-2-design.md).
 
+## Milestone 3: hunting, ATT&CK mapping, reputation sources
+
+Status on 2026-12-25: built and passing with scripted answers. **Not evaluated on a real model**,
+and the reputation services have not been called with a real key. Design:
+[milestone 3](superpowers/specs/2026-12-25-milestone-3-design.md).
+
 ## Later
 
 | Milestone | Adds |
 |---|---|
-| 3 | Threat hunting, MITRE ATT&CK mapping, VirusTotal, AbuseIPDB, OTX (check free-tier limits and terms first) |
 | 4 | Incident memory and similar-incident retrieval with pgvector |
 | 5 | Wazuh, Redis, Kafka, as Compose profiles so they need not all run at once |
 | 6 | Full dashboard with attack graph, OpenTelemetry and Langfuse, evaluation benchmarks |

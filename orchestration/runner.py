@@ -103,6 +103,7 @@ class Runner:
             "evidence": [from_alert(alert)],
             "log_analysis": None,
             "threat_intel": None,
+            "hunt": None,
             "correlation": None,
             "risk": None,
             "actions": [],

@@ -102,3 +102,25 @@ def test_travel_must_propose_nothing():
     quiet = Expectation(verdicts={"malicious"})
     assert check(report(), quiet, []) == []
     assert "no actions expected" in check(report(), quiet, [proposal("block_ip", False)])[0]
+
+
+def test_missing_and_forbidden_targets_fail():
+    expect = Expectation(
+        verdicts={"malicious"},
+        recommended={"revoke_sessions"},
+        affected={"lbarrett"},
+        untouched={"svc-backup"},
+    )
+    actions = [{"action": "revoke_sessions", "target": "svc-backup", "recommended": True}]
+    failures = " ".join(check(report(), expect, actions))
+    assert "lbarrett was not offered" in failures and "svc-backup was offered" in failures
+
+
+def test_missing_expected_technique_fails():
+    expect = Expectation(verdicts={"malicious"}, techniques={"T1078"})
+    assert any("T1078" in failure for failure in check(report(), expect))
+    labelled = report().model_dump()
+    labelled["findings"][0]["techniques"] = [
+        {"id": "T1078", "name": "Valid Accounts", "tactic": "Initial Access"}
+    ]
+    assert check(Report.model_validate(labelled), expect) == []

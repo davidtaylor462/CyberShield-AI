@@ -4,6 +4,7 @@ from contracts.base import SEVERITY_ORDER, Level, Severity, Verdict
 from contracts.findings import (
     AgentError,
     AgentOutput,
+    CorrelationFinding,
     CorrelationOutput,
     Evidence,
     Finding,
@@ -12,9 +13,11 @@ from contracts.findings import (
     RiskAssessment,
     RiskRating,
     RiskRatings,
+    Technique,
     ThreatIntelOutput,
     TriageOutput,
 )
+from contracts.hunting import Found, HuntOutput, HuntReport, HuntSummary, Pivot
 from contracts.records import Alert, AssetRecord, Indicator, LogEvent, Reputation
 from contracts.response import (
     EFFECTS,
@@ -27,6 +30,13 @@ from contracts.response import (
 )
 
 __all__ = [
+    "CorrelationFinding",
+    "Technique",
+    "Found",
+    "HuntOutput",
+    "HuntReport",
+    "HuntSummary",
+    "Pivot",
     "EFFECTS",
     "SEVERITY_ORDER",
     "ActionAdvice",

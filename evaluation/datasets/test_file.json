@@ -1,0 +1,146 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-46120",
+    "rule_name": "antivirus_detection",
+    "severity": "low",
+    "occurred_at": "2026-11-20T09:15:00Z",
+    "user": "jmorris",
+    "host": "lt-jmorris-07",
+    "description": "Antivirus detected a file and quarantined it.",
+    "raw": {
+      "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "file_path": "C:\\Users\\jmorris\\Downloads\\eicar_test_file.txt"
+    }
+  },
+  "log_events": [
+    {
+      "id": "evt-5001",
+      "occurred_at": "2026-11-20T09:15:02Z",
+      "category": "application",
+      "user": "jmorris",
+      "host": "lt-jmorris-07",
+      "source_ip": null,
+      "message": "Antivirus quarantined the EICAR test file before it was opened.",
+      "data": {
+        "action": "quarantined"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "jmorris",
+      "type": "user",
+      "owner": "jmorris",
+      "criticality": 2,
+      "privilege": 0
+    },
+    {
+      "name": "lt-jmorris-07",
+      "type": "host",
+      "owner": "it-ops",
+      "criticality": 2,
+      "privilege": 0
+    }
+  ],
+  "reputations": [
+    {
+      "indicator": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "provider": "local-mock",
+      "score": 5,
+      "labels": [
+        "eicar-test-file"
+      ],
+      "last_seen": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "benign",
+      "inconclusive"
+    ]
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "malware",
+      "initial_severity": "low",
+      "questions": [
+        "Is this a test file?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-11-18T00:00:00Z",
+            "end": "2026-11-22T00:00:00Z",
+            "host": "lt-jmorris-07"
+          }
+        }
+      ],
+      "output": {
+        "findings": [],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": []
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": [
+        {
+          "indicator": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+          "assessment": "benign",
+          "rationale": "The hash is the standard antivirus test file."
+        }
+      ]
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "Antivirus quarantined a standard test file.",
+          "basis": "observed",
+          "evidence_ids": [
+            "@log_event:evt-5001"
+          ],
+          "confidence": "high",
+          "technique_ids": []
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [],
+      "verdict": "benign",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-5001"
+      ],
+      "summary": "A harmless antivirus test file was detected and quarantined.",
+      "affected_users": [],
+      "affected_hosts": []
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:jmorris"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:lt-jmorris-07"
+        ]
+      },
+      "business_impact": "None expected."
+    }
+  }
+}

@@ -41,6 +41,10 @@ services:
       DEMO_MODE: ${DEMO_MODE:-false}
       LLM_MODE: ${LLM_MODE:-real}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      INTERNAL_DOMAINS: ${INTERNAL_DOMAINS:-}
     ports: ["127.0.0.1:8000:8000"]
     mem_limit: 1g
     depends_on:

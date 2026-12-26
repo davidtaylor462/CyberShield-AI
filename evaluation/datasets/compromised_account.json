@@ -112,6 +112,7 @@
     }
   ],
   "expect": {
+    "techniques": ["T1078"],
     "verdicts": [
       "malicious",
       "suspicious"
@@ -195,6 +196,7 @@
           "evidence_ids": [
             "@log_event:evt-1004"
           ],
+          "technique_ids": ["T1078"],
           "confidence": "high"
         },
         {

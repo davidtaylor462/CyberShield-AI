@@ -1,9 +1,27 @@
 """Checks applied by code to what the models concluded."""
 
-from contracts import CorrelationOutput, Evidence, Finding
+from contracts import CorrelationFinding, CorrelationOutput, Evidence, Finding
+from intelligence.attack.catalogue import load
 
 
-def clean_findings(findings: list[Finding], known: set[str]) -> tuple[list[Finding], int]:
+def check_techniques(
+    findings: list[CorrelationFinding], evidence: dict[str, Evidence]
+) -> tuple[list[CorrelationFinding], int]:
+    """Keep listed techniques, and only on findings that cite a log event.
+
+    Returns the findings and how many labels were removed.
+    """
+    checked, removed = [], 0
+    for finding in findings:
+        logged = any(evidence[i].kind == "log_event" for i in finding.evidence_ids)
+        claimed = list(dict.fromkeys(finding.technique_ids))
+        kept = [i for i in claimed if logged and i in load()]
+        removed += len(claimed) - len(kept)
+        checked.append(finding.model_copy(update={"technique_ids": kept}))
+    return checked, removed
+
+
+def clean_findings[F: Finding](findings: list[F], known: set[str]) -> tuple[list[F], int]:
     """Drop unknown citations; an "observed" finding with none left is only an inference.
 
     Returns the findings and how many citations were removed.
@@ -34,6 +52,13 @@ def apply_rules(
     removed += len(output.timeline_event_ids) - len(timeline)
     if removed:
         notes.append(f"removed {removed} citation(s) of evidence that does not exist")
+
+    findings, unlisted = check_techniques(findings, by_id)
+    if unlisted:
+        notes.append(
+            f"removed {unlisted} technique label(s) that are not on the list or have no log "
+            "evidence"
+        )
 
     verdict = output.verdict
     categories = {

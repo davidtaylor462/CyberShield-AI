@@ -27,6 +27,8 @@ def check(
     order = SEVERITY_ORDER.index
     if expect.min_severity and order(report.risk.severity) < order(expect.min_severity):
         failures.append(f"severity {report.risk.severity}, expected {expect.min_severity} or above")
+    labelled = {technique.id for finding in report.findings for technique in finding.techniques}
+    failures += [f"no finding labelled {name}" for name in sorted(expect.techniques - labelled)]
     known = {item.id for item in report.evidence}
     for finding in report.findings:
         cited = set(finding.evidence_ids)
@@ -42,6 +44,9 @@ def check(
     else:
         advised = {action["action"] for action in actions if action["recommended"]}
         failures += [f"{name} was not recommended" for name in sorted(expect.recommended - advised)]
+    targets = {action.get("target") for action in actions}
+    failures += [f"{name} was not offered" for name in sorted(expect.affected - targets)]
+    failures += [f"{name} was offered an action" for name in sorted(expect.untouched & targets)]
     return failures
 
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol, Self
 
@@ -21,6 +22,7 @@ SERVERS = {
 }
 ALLOWED_TOOLS: dict[str, frozenset[str]] = {
     "log_analysis": frozenset({"search_events", "get_asset"}),
+    "hunting": frozenset({"search_events"}),
     "threat_intelligence": frozenset({"check_ip", "check_domain", "check_hash"}),
     # The rest are called by code and never offered to a model.
     "risk": frozenset({"get_asset"}),
@@ -42,13 +44,19 @@ class ToolClient(Protocol):
 
 
 def server_parameters(
-    tools_database_url: str, responder_database_url: str | None = None
+    tools_database_url: str,
+    responder_database_url: str | None = None,
+    sources: Mapping[str, str] | None = None,
 ) -> dict[str, StdioServerParameters]:
-    """How to start each server. A child gets no secret except its own database URL."""
+    """How to start each server. A child gets no secret except what it uses itself.
+
+    `sources` is the reputation keys and internal domains, for threat intelligence only.
+    """
     environments = {
         name: {"TOOLS_DATABASE_URL": tools_database_url}
         for name in sorted(set(SERVERS.values()) - {"response"})
     }
+    environments["threat_intelligence"] |= sources or {}
     if responder_database_url:
         environments["response"] = {"RESPONDER_DATABASE_URL": responder_database_url}
     return {
@@ -70,8 +78,9 @@ class McpToolClient:
         tools_database_url: str,
         responder_database_url: str | None = None,
         timeout: float = TOOL_TIMEOUT_SECONDS,
+        sources: Mapping[str, str] | None = None,
     ) -> None:
-        self._parameters = server_parameters(tools_database_url, responder_database_url)
+        self._parameters = server_parameters(tools_database_url, responder_database_url, sources)
         self._timeout = timeout
 
     async def __aenter__(self) -> Self:

@@ -85,6 +85,11 @@ def make_settings(urls: dict[str, str], **overrides: object):
         "api_token": TOKEN,
         "demo_mode": False,
         "llm_mode": "fake",
+        # Never the keys in a developer's .env: tests reach no outside service.
+        "virustotal_api_key": "",
+        "abuseipdb_api_key": "",
+        "otx_api_key": "",
+        "internal_domains": "",
     }
     return Settings(_env_file=None, **(values | overrides))
 
