@@ -28,6 +28,7 @@ from intelligence.memory.rules import incident_text, may_raise
 from intelligence.redact import redact
 from intelligence.response.candidates import build_candidates, merge_advice
 from intelligence.risk_engine.score import score
+from observability import tracing
 from orchestration.memory import DatabaseMemoryStore, facts_of, messages
 from orchestration.response import ActionStore, add_facts, execute_approved, verify_approved
 from orchestration.state import InvestigationState, merge_by_id, suspicious_ids
@@ -68,6 +69,7 @@ async def guarded(
         reason = reason or f"{type(error).__name__}: {error}"
         calls = calls or [CallRecord(agent=agent, model="none")]
         calls[-1].error = calls[-1].error or redact(reason)[:500]
+        tracing.current().error(type(error).__name__, reason)
         await deps.record_run(state["investigation_id"], calls)
         return {"errors": [AgentError(agent=agent, reason=redact(reason)[:500])]}
     result, evidence = outcome if isinstance(outcome, tuple) else (outcome, [])
@@ -98,6 +100,20 @@ async def affected_assets(
             unreachable.append(name)
         scored.append(AssetRecord.model_validate(record) if record else None)
     return scored, [asset for asset in scored if asset], unreachable
+
+
+def traced(
+    name: str,
+    node: Callable[[InvestigationState], Awaitable[Update]],
+    kind: tracing.Kind = "AGENT",
+) -> Any:  # LangGraph's node protocols do not accept a plain Callable type
+    """One span per step. The approval node has none: its interrupt is not an error."""
+
+    async def run(state: InvestigationState) -> Update:
+        with tracing.span(name, kind):
+            return await node(state)
+
+    return run
 
 
 def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
@@ -190,6 +206,7 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
             )
         except Exception as error:
             reason = redact(f"{type(error).__name__}: {error}")[:500]
+            tracing.current().error(type(error).__name__, reason)
             return {"errors": [AgentError(agent="memory", reason=reason)]}
         errors = [AgentError(agent="memory", reason=problem)] if problem else []
         if not matches:
@@ -298,27 +315,27 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver) -> CompiledStateG
         return ["log_analysis_agent", "threat_intel_agent"]
 
     graph = StateGraph(InvestigationState)
-    graph.add_node("triage_agent", triage)
-    graph.add_node("log_analysis_agent", log_analysis)
-    graph.add_node("threat_intel_agent", threat_intel)
+    graph.add_node("triage_agent", traced("triage", triage))
+    graph.add_node("log_analysis_agent", traced("log_analysis", log_analysis))
+    graph.add_node("threat_intel_agent", traced("threat_intelligence", threat_intel))
     graph.add_edge(START, "triage_agent")
     graph.add_conditional_edges(
         "triage_agent", after_triage, ["log_analysis_agent", "threat_intel_agent", END]
     )
-    graph.add_node("hunting_agent", hunting)
-    graph.add_node("correlation_agent", correlation)
-    graph.add_node("risk_agent", risk)
+    graph.add_node("hunting_agent", traced("hunting", hunting))
+    graph.add_node("correlation_agent", traced("correlation", correlation))
+    graph.add_node("risk_agent", traced("risk", risk))
     graph.add_edge(["log_analysis_agent", "threat_intel_agent"], "hunting_agent")
     graph.add_edge("hunting_agent", "correlation_agent")
-    graph.add_node("memory_step", memory_step)
+    graph.add_node("memory_step", traced("memory", memory_step))
     graph.add_edge("correlation_agent", "memory_step")
     graph.add_edge("memory_step", "risk_agent")
-    graph.add_node("response_agent", response)
+    graph.add_node("response_agent", traced("response_planning", response))
     graph.add_edge("risk_agent", "response_agent")
     graph.add_node("approval", approval)
     graph.add_conditional_edges("response_agent", after_response, ["approval", END])
-    graph.add_node("execute", execute)
-    graph.add_node("verify", verify)
+    graph.add_node("execute", traced("execute", execute, "CHAIN"))
+    graph.add_node("verify", traced("verify", verify, "CHAIN"))
     graph.add_edge("approval", "execute")
     graph.add_edge("execute", "verify")
     graph.add_edge("verify", END)

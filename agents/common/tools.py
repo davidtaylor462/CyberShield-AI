@@ -9,6 +9,8 @@ from typing import Any, Protocol, Self
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 
+from observability import tracing
+
 TOOL_TIMEOUT_SECONDS = 30.0
 ROOT = Path(__file__).resolve().parents[2]
 SERVERS = {
@@ -90,6 +92,13 @@ class McpToolClient:
         return None
 
     async def call(self, agent: str, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+        with tracing.span(tool, "TOOL", {"tool.name": tool, "agent": agent}) as traced:
+            traced.content("input.value", args)
+            result = await self._call(agent, tool, args)
+            traced.content("output.value", result)
+            return result
+
+    async def _call(self, agent: str, tool: str, args: dict[str, Any]) -> dict[str, Any]:
         if tool not in ALLOWED_TOOLS.get(agent, frozenset()):
             raise ToolNotAllowed(f"{agent} may not call {tool}")
         try:

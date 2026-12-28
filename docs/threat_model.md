@@ -24,6 +24,8 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | Unauthorised API use | Bearer token, localhost binding, body size and rate limits |
 | A past incident talks a verdict down | Correlation decides without memory; code can only raise, and only to `suspicious` |
 | Planted text reaches later investigations | Only investigations the owner marked are remembered; sent as untrusted data; it can at worst raise to `suspicious` or add report text, and creates no action |
+| Traces carry log text or credentials away | Off unless `TRACE_ENDPOINT` is set; names, counts, times, models and error types only, unless `TRACE_CONTENT=true`; content passes the credential redaction; `make up-traces` overrides the endpoint so content goes only to the local viewer |
+| A slow or broken trace viewer stalls investigations | Spans are sent from a background thread and dropped if not taken |
 | Runaway cost | Call, token and time limits per agent; 2 concurrent investigations |
 | Someone who can write a watched log triggers paid investigations | Hourly and daily limits; one investigation (two if it gets worse) per source address an hour; rule level threshold |
 | A hostile or broken Wazuh message | Strictly read; unreadable ones are counted and skipped without logging their content; all text is untrusted data |
@@ -32,7 +34,7 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 
 ## Residual risk
 
-A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer; hunting widens this to accounts that share an address or host with the attacker. A reputation service learns which public indicators are being investigated. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.
+A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer; hunting widens this to accounts that share an address or host with the attacker. A reputation service learns which public indicators are being investigated. Redaction removes credentials, not personal data: with trace content on, usernames and addresses from logs are in the traces. The local trace viewer has no login (the container's is turned off), so while it runs any program on this machine, and potentially a hostile web page using DNS rebinding, could read them. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.
 
 With the `wazuh` profile, live log text is sent to the Claude API, so use lab data only. Whoever
 can write a watched log can also shape the targets of proposed actions, which still need approval,

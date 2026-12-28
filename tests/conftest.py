@@ -57,6 +57,19 @@ def no_model_download(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(embed, "default_embedder", lambda *_: FakeEmbedder())
 
 
+@pytest.fixture
+def spans():
+    """Record traces in memory, without content."""
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from observability import tracing
+
+    exporter = InMemorySpanExporter()
+    stop = tracing.configure(exporter=exporter)
+    yield exporter
+    stop()
+
+
 @pytest.fixture(scope="session")
 def urls() -> dict[str, str]:
     return {
@@ -101,6 +114,7 @@ def make_settings(urls: dict[str, str], **overrides: object):
         "abuseipdb_api_key": "",
         "otx_api_key": "",
         "internal_domains": "",
+        "trace_endpoint": "",  # never a developer's viewer
     }
     return Settings(_env_file=None, **(values | overrides))
 

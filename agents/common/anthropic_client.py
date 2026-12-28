@@ -16,6 +16,7 @@ from agents.common.client import (
     ToolSpec,
     untrusted,
 )
+from observability import tracing
 
 DEFAULT_MODEL = "claude-opus-5-6"
 EFFORT = {
@@ -36,6 +37,17 @@ NO_CREDENTIAL = "Claude API credential missing or rejected"
 
 def model_for(agent: str) -> str:
     return os.environ.get(f"AGENT_MODEL_{agent.upper()}") or DEFAULT_MODEL
+
+
+def _plain(value: Any) -> Any:
+    """SDK content blocks as plain data, for a trace."""
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, BaseModel):
+        return value.model_dump(mode="json")
+    return getattr(value, "__dict__", value)
 
 
 class AnthropicModelClient:
@@ -161,23 +173,35 @@ class AnthropicModelClient:
             request["tools"] = tools
         record = CallRecord(agent=agent, model=request["model"])
         calls.append(record)
-        started = time.monotonic()
-        try:
-            response = await self._client.beta.messages.create(**request)
-        except BaseException as error:
-            record.error = type(error).__name__
-            raise
-        finally:
-            record.latency_ms = int((time.monotonic() - started) * 1000)
-        usage = response.usage
-        record.model = response.model
-        record.input_tokens = (
-            usage.input_tokens
-            + (usage.cache_creation_input_tokens or 0)
-            + (usage.cache_read_input_tokens or 0)
-        )
-        record.output_tokens = usage.output_tokens
-        record.stop_reason = response.stop_reason
+        asked = {"agent": agent, "llm.model_name": request["model"]}
+        with tracing.span("model", "LLM", asked) as traced:
+            traced.content("input.value", {"system": system, "messages": _plain(messages)})
+            started = time.monotonic()
+            try:
+                response = await self._client.beta.messages.create(**request)
+            except BaseException as error:
+                record.error = type(error).__name__
+                raise
+            finally:
+                record.latency_ms = int((time.monotonic() - started) * 1000)
+            usage = response.usage
+            record.model = response.model
+            record.input_tokens = (
+                usage.input_tokens
+                + (usage.cache_creation_input_tokens or 0)
+                + (usage.cache_read_input_tokens or 0)
+            )
+            record.output_tokens = usage.output_tokens
+            record.stop_reason = response.stop_reason
+            traced.set(
+                {
+                    "llm.model_name": record.model,
+                    "llm.token_count.prompt": record.input_tokens,
+                    "llm.token_count.completion": record.output_tokens,
+                    "llm.stop_reason": record.stop_reason,
+                }
+            )
+            traced.content("output.value", _plain(response.content))
         return response
 
     def _parse[T: BaseModel](self, response: Any, output: type[T], calls: list[CallRecord]) -> T:

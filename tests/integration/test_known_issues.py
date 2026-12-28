@@ -130,6 +130,6 @@ async def test_evaluation_can_run_one_scenario(clean, urls, monkeypatch, tmp_pat
     monkeypatch.setattr(evaluation_run, "RESULTS", tmp_path)
     args = SimpleNamespace(runs=1, fake=True, names=("log_injection",))
     assert await evaluation_run.evaluate(args.runs, args.fake, args.names)
-    table = next(tmp_path.iterdir()).read_text()
+    table = next(tmp_path.glob("*.md")).read_text()
     assert "1/1 passed" in table and "compromised_account" not in table
     assert rows(urls, "SELECT resumable FROM investigations") == [(False,)]

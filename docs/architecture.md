@@ -1,6 +1,6 @@
 # Architecture
 
-## Built (milestones 1 to 5)
+## Built (milestones 1 to 6)
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,13 @@ The forwarder keeps its place in the file and the API commits to Kafka only afte
 so an outage delays alerts. Delivery is at least once; stable IDs make repeats harmless. When a
 Wazuh investigation starts, code attaches the events around the alert that share its address,
 user or host (at most 50).
+
+## Traces (optional)
+
+`observability` wraps OpenTelemetry and does nothing until `TRACE_ENDPOINT` is set. One trace is
+one stretch of work: `investigation`, a span per graph step, and under it `model` and tool spans.
+An investigation resumed after approval makes a second trace with the same `session.id`.
+`make up-traces` adds Phoenix (Compose profile `traces`).
 
 ## Investigation workflow
 

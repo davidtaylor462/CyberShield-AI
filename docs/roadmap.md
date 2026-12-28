@@ -53,9 +53,14 @@ evaluated on a real model.** Design:
 [milestone 5](superpowers/specs/2026-12-26-milestone-5-design.md). Redis and the Wazuh indexer and
 dashboard are left out: nothing needed them, and they do not fit in 8 GB.
 
+## Milestone 6: visibility and benchmarks
+
+Status on 2026-12-28: built, with scripted answers. Attack graph, overview page, traces in a local
+Phoenix (Langfuse Cloud by settings, untested), and a benchmark command. **No benchmark has been
+run on a real model.** Design: [milestone 6](superpowers/specs/2026-12-28-milestone-6-design.md).
+
 ## Later
 
 | Milestone | Adds |
 |---|---|
-| 6 | Full dashboard with attack graph, OpenTelemetry and Langfuse, evaluation benchmarks |
 | 7 | Kubernetes, deployment pipeline, final documentation |

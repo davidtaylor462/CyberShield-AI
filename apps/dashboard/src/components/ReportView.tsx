@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
-import type { Finding, Report } from '../types'
+import type { Action, Finding, Report } from '../types'
 import { AlsoAffected } from './AlsoAffected'
+import { AttackGraph } from './AttackGraph'
+import { Cite } from './Cite'
 import { PastIncidents } from './PastIncidents'
 import { TacticSummary, TechniqueLink } from './Techniques'
 import { label, time, words } from './text'
@@ -9,19 +11,6 @@ const SOURCES: Record<string, string> = {
   abuseipdb: 'AbuseIPDB',
   virustotal: 'VirusTotal',
   otx: 'OTX',
-}
-
-function Cite({ id, selected, onPick }: { id: string; selected: boolean; onPick: () => void }) {
-  return (
-    <button
-      className={`id ${selected ? 'bg-accent text-base-900' : ''}`}
-      aria-label={`Show evidence ${id}`}
-      aria-pressed={selected}
-      onClick={onPick}
-    >
-      {id}
-    </button>
-  )
 }
 
 function Bullets({ title, items }: { title: string; items: string[] }) {
@@ -42,9 +31,10 @@ interface Props {
   report: Report
   picked: string | null
   onPick: (id: string) => void
+  actions?: Action[]
 }
 
-export function ReportView({ report, picked, onPick: setPicked }: Props) {
+export function ReportView({ report, picked, onPick: setPicked, actions = [] }: Props) {
   const evidence = report.evidence.find((item) => item.id === picked)
   const panel = useRef<HTMLElement>(null)
   // On a narrow screen the panel is below the report.
@@ -83,6 +73,7 @@ export function ReportView({ report, picked, onPick: setPicked }: Props) {
     <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-8">
         <p className="max-w-prose text-lg">{report.summary}</p>
+        <AttackGraph report={report} actions={actions} picked={picked} onPick={setPicked} />
         {report.hunt && <AlsoAffected hunt={report.hunt} cite={cite} />}
         {report.past_incidents && report.past_incidents.length > 0 && (
           <PastIncidents incidents={report.past_incidents} />

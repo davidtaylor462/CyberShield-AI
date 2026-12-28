@@ -33,6 +33,9 @@ NAMES = (
     "test_file",
     "repeat_attack",
     "lookalike_alert",
+    "admin_maintenance",
+    "mistyped_password",
+    "vulnerability_scan",
 )
 
 

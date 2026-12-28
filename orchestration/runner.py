@@ -18,6 +18,7 @@ from intelligence.evidence import from_alert, from_log_event
 from intelligence.intake.mapping import SOURCE
 from intelligence.redact import redact
 from intelligence.report import Usage, build_report
+from observability import tracing
 from orchestration.state import InvestigationState
 
 MAX_CONCURRENT = 2
@@ -80,7 +81,9 @@ class Runner:
     async def _run(self, investigation_id: uuid.UUID) -> None:
         async with self._slots:
             try:
-                outcome = await self._investigate(investigation_id)
+                session_id = {"session.id": str(investigation_id)}  # groups a resumed one
+                with tracing.span("investigation", "CHAIN", session_id):
+                    outcome = await self._investigate(investigation_id)
             except Exception as failure:
                 log.exception("investigation %s failed", investigation_id)
                 outcome = "failed", f"{type(failure).__name__}: {failure}"
@@ -99,6 +102,7 @@ class Runner:
             related = []
             if alert.source == SOURCE:  # code attaches them; the model might not search well
                 related = await repository.related_events(session, alert)
+        tracing.current().set({"alert.source": alert.source})
         config: RunnableConfig = {"configurable": {"thread_id": str(investigation_id)}}
         initial: InvestigationState = {
             "investigation_id": str(investigation_id),
@@ -153,7 +157,9 @@ class Runner:
         self, session: AsyncSession, investigation_id: uuid.UUID, state: InvestigationState
     ) -> None:
         """Written once: what happens after a pause is shown beside it, not inside it."""
-        if await repository.get_report(session, investigation_id) is not None:
+        saved = await repository.get_report(session, investigation_id)
+        if saved is not None:
+            _trace_outcome(saved)
             return
         runs = await repository.usage_by_model(session, investigation_id)
         report = build_report(
@@ -162,7 +168,13 @@ class Runner:
             _usage(runs),
             simulated=any(run["model"] == "simulated" for run in runs),
         )
-        await repository.save_report(session, investigation_id, report.model_dump(mode="json"))
+        content = report.model_dump(mode="json")
+        _trace_outcome(content)
+        await repository.save_report(session, investigation_id, content)
+
+
+def _trace_outcome(report: dict[str, Any]) -> None:
+    tracing.current().set({"verdict": report["verdict"], "simulated": report["simulated"]})
 
 
 def _reasons(state: InvestigationState) -> str | None:

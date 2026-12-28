@@ -28,7 +28,25 @@ def test_the_scenarios_exist():
         "test_file",
         "repeat_attack",
         "lookalike_alert",
+        "admin_maintenance",
+        "mistyped_password",
+        "vulnerability_scan",
     }
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_file",
+        "legitimate_travel",
+        "admin_maintenance",
+        "mistyped_password",
+        "vulnerability_scan",
+    ],
+)
+def test_harmless_scenarios_propose_nothing(name):
+    expect = load(name).expect
+    assert "benign" in expect.verdicts and expect.recommended is None
 
 
 @pytest.mark.parametrize("first,second", list(combinations(NAMES, 2)))

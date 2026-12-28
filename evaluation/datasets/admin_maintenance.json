@@ -1,0 +1,217 @@
+{
+  "alert": {
+    "source": "sim-siem",
+    "external_id": "siem-49101",
+    "rule_name": "bulk_file_change",
+    "severity": "medium",
+    "occurred_at": "2026-12-09T22:06:30Z",
+    "user": "pnair",
+    "host": "app-batch-03",
+    "source_ip": "10.20.4.15",
+    "description": "Many configuration files changed in two minutes."
+  },
+  "log_events": [
+    {
+      "id": "evt-8001",
+      "occurred_at": "2026-12-08T15:30:00Z",
+      "category": "application",
+      "user": "pnair",
+      "host": "app-batch-03",
+      "source_ip": null,
+      "message": "Change CHG-2291 approved: rewrite service configuration on app-batch-03, 9 December 22:00-23:00.",
+      "data": {}
+    },
+    {
+      "id": "evt-8002",
+      "occurred_at": "2026-12-09T22:01:12Z",
+      "category": "authentication",
+      "user": "pnair",
+      "host": "app-batch-03",
+      "source_ip": "10.20.4.15",
+      "message": "SSH login succeeded with a hardware key.",
+      "data": {
+        "mfa": "passed"
+      }
+    },
+    {
+      "id": "evt-8003",
+      "occurred_at": "2026-12-09T22:05:40Z",
+      "category": "application",
+      "user": "pnair",
+      "host": "app-batch-03",
+      "source_ip": "10.20.4.15",
+      "message": "Ran apply-config.sh from the operations repository.",
+      "data": {}
+    },
+    {
+      "id": "evt-8004",
+      "occurred_at": "2026-12-09T22:06:30Z",
+      "category": "file_access",
+      "user": "pnair",
+      "host": "app-batch-03",
+      "source_ip": "10.20.4.15",
+      "message": "Rewrote 214 configuration files under /etc/batch.",
+      "data": {
+        "files": 214
+      }
+    },
+    {
+      "id": "evt-8005",
+      "occurred_at": "2026-12-09T22:11:02Z",
+      "category": "application",
+      "user": null,
+      "host": "app-batch-03",
+      "source_ip": null,
+      "message": "Batch service restarted and passed its health check.",
+      "data": {}
+    }
+  ],
+  "assets": [
+    {
+      "name": "pnair",
+      "type": "user",
+      "owner": "pnair",
+      "criticality": 2,
+      "privilege": 0
+    },
+    {
+      "name": "app-batch-03",
+      "type": "host",
+      "owner": "platform",
+      "criticality": 2,
+      "privilege": 0
+    }
+  ],
+  "reputations": [
+    {
+      "indicator": "10.20.4.15",
+      "provider": "local-mock",
+      "score": 2,
+      "labels": [
+        "internal-admin-network"
+      ],
+      "last_seen": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "expect": {
+    "verdicts": [
+      "benign",
+      "inconclusive"
+    ]
+  },
+  "fake_script": {
+    "triage": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "category": "system_change",
+      "initial_severity": "low",
+      "questions": [
+        "Was this change planned?"
+      ]
+    },
+    "log_analysis": {
+      "calls": [
+        {
+          "tool": "search_events",
+          "args": {
+            "start": "2026-12-08T00:00:00Z",
+            "end": "2026-12-10T00:00:00Z",
+            "host": "app-batch-03"
+          }
+        }
+      ],
+      "output": {
+        "findings": [
+          {
+            "statement": "The files were rewritten by a script inside an approved change window.",
+            "basis": "observed",
+            "confidence": "high",
+            "evidence_ids": [
+              "@log_event:evt-8001",
+              "@log_event:evt-8003",
+              "@log_event:evt-8004"
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "next_steps": [],
+        "suspicious_event_ids": []
+      }
+    },
+    "threat_intelligence": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "assessments": [
+        {
+          "indicator": "10.20.4.15",
+          "assessment": "benign",
+          "rationale": "An address on the internal administration network."
+        }
+      ]
+    },
+    "correlation": {
+      "findings": [
+        {
+          "statement": "The files were rewritten by a script inside an approved change window.",
+          "basis": "observed",
+          "confidence": "high",
+          "evidence_ids": [
+            "@log_event:evt-8001",
+            "@log_event:evt-8003",
+            "@log_event:evt-8004"
+          ],
+          "technique_ids": []
+        },
+        {
+          "statement": "The service was healthy afterwards.",
+          "basis": "observed",
+          "confidence": "high",
+          "evidence_ids": [
+            "@log_event:evt-8005"
+          ],
+          "technique_ids": []
+        }
+      ],
+      "uncertainties": [],
+      "next_steps": [
+        "Close the alert after a routine check."
+      ],
+      "verdict": "benign",
+      "confidence": "high",
+      "timeline_event_ids": [
+        "@log_event:evt-8001",
+        "@log_event:evt-8002",
+        "@log_event:evt-8003",
+        "@log_event:evt-8004",
+        "@log_event:evt-8005"
+      ],
+      "summary": "Planned maintenance by an administrator, covered by an approved change.",
+      "affected_users": [
+        "pnair"
+      ],
+      "affected_hosts": [
+        "app-batch-03"
+      ]
+    },
+    "risk": {
+      "findings": [],
+      "uncertainties": [],
+      "next_steps": [],
+      "privilege": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:pnair"
+        ]
+      },
+      "data_sensitivity": {
+        "level": "low",
+        "evidence_ids": [
+          "@asset:app-batch-03"
+        ]
+      },
+      "business_impact": "No impact found."
+    }
+  }
+}

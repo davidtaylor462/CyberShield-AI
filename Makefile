@@ -1,10 +1,15 @@
-.PHONY: env up up-wazuh wazuh-attack down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
+.PHONY: benchmark env up up-traces up-wazuh wazuh-attack down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
 
 env:
 	python3 scripts/make_env.py
 
 up: env
 	docker compose up --build -d
+
+# Adds the trace viewer at http://127.0.0.1:6006. Content is on because it stays here,
+# and the endpoint overrides .env so it cannot go anywhere else.
+up-traces: env
+	TRACE_ENDPOINT=http://phoenix:6006/v1/traces TRACE_HEADERS= TRACE_CONTENT=true docker compose --profile traces up --build -d
 
 # Adds Wazuh and Kafka. With LLM_MODE=real, serious alerts are then investigated
 # (and paid for) without anyone asking, up to INTAKE_PER_HOUR and INTAKE_PER_DAY.
@@ -16,7 +21,7 @@ wazuh-attack:
 	docker compose --profile wazuh exec -T wazuh sh -s < scripts/wazuh_attack.sh
 
 down:
-	docker compose --profile wazuh down
+	docker compose --profile wazuh --profile traces down
 
 migrate:
 	set -a && . ./.env && set +a && uv run python -m database.migrate
@@ -46,3 +51,8 @@ eval-one: migrate
 
 eval-fake: migrate
 	set -a && . ./.env && set +a && uv run python -m evaluation.run --fake --runs 1
+
+# Calls the Claude API and costs money; it asks first. For a comparison:
+#   make benchmark ARGS="--model claude-opus-5-6 --model claude-sonnet-5-6"
+benchmark: migrate
+	set -a && . ./.env && set +a && uv run python -m evaluation.run --runs 3 $(ARGS)

@@ -147,3 +147,17 @@ def test_untrusted_cannot_close_tag():
     assert wrapped.count("</untrusted_data>") == 1
     body = wrapped.removeprefix("<untrusted_data>\n").removesuffix("\n</untrusted_data>")
     assert json.loads(body)["m"].startswith("</untrusted_data>")
+
+
+async def test_a_request_is_a_model_span(spans, monkeypatch):
+    monkeypatch.delenv("AGENT_MODEL_TRIAGE", raising=False)
+    await structured(Stub(response()))
+    [done] = spans.get_finished_spans()
+    assert done.name == "model"
+    assert done.attributes["openinference.span.kind"] == "LLM"
+    assert done.attributes["agent"] == "triage"
+    assert done.attributes["llm.model_name"] == "claude-opus-5-6"
+    assert done.attributes["llm.token_count.prompt"] == 10
+    assert done.attributes["llm.token_count.completion"] == 5
+    assert done.attributes["llm.stop_reason"] == "end_turn"
+    assert "input.value" not in done.attributes and "output.value" not in done.attributes

@@ -176,6 +176,7 @@ export interface Report {
   hunt?: Hunt | null
   past_incidents?: PastIncident[]
   reputation_sources?: string[]
+  suspicious_event_ids?: string[]
 }
 
 export type IntakeStatus =
@@ -193,3 +194,23 @@ export type IntakeStatus =
       started_day: number
       per_day: number
     }
+
+export interface OverviewFigures {
+  range: string
+  total: number
+  simulated: number
+  waiting_approval: number
+  failed: number
+  with_errors: number
+  by_verdict: Record<Verdict | 'none', number>
+  by_severity: Record<Severity | 'not_assessed', number>
+  median_seconds_to_report: number | null
+  agents: { agent: string; requests: number; errors: number; median_ms: number }[]
+  models: {
+    model: string
+    requests: number
+    input_tokens: number
+    output_tokens: number
+    cost_usd: number | null
+  }[]
+}

@@ -1,7 +1,7 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { investigation, report, serve } from '../test/fixtures'
+import { action, investigation, report, serve } from '../test/fixtures'
 import { InvestigationDetail } from './InvestigationDetail'
 
 const DETAIL = '/api/investigations/inv-1'
@@ -102,4 +102,26 @@ test('a markable investigation offers the verdict buttons', async () => {
   serve({ [DETAIL]: { ...investigation, markable: true }, [`${DETAIL}/report`]: report })
   render(<InvestigationDetail id="inv-1" />)
   expect(await screen.findByRole('button', { name: 'Real attack' })).toBeInTheDocument()
+})
+
+test('a decision updates the graph', async () => {
+  const seen = {
+    ...report,
+    evidence: [{ ...report.evidence[0], data: { user: 'mreyes', host: 'db-crm-01' } }],
+  }
+  const waiting = { ...investigation, status: 'awaiting_approval', actions: [action()] }
+  const routes: Record<string, unknown> = {
+    [DETAIL]: waiting,
+    [`${DETAIL}/report`]: seen,
+    '/api/approvals/a-1/decision': {},
+  }
+  serve(routes)
+  render(<InvestigationDetail id="inv-1" />)
+  const marked = await screen.findByRole('list', { name: 'Marked' })
+  expect(marked).toHaveTextContent('isolate host: proposed')
+  routes[DETAIL] = { ...waiting, actions: [action({ decision: 'approve', decidable: false })] }
+  await userEvent.click(screen.getByRole('button', { name: /approve isolating/i }))
+  await waitFor(() =>
+    expect(screen.getByRole('list', { name: 'Marked' })).toHaveTextContent('isolate host: approved'),
+  )
 })

@@ -11,6 +11,7 @@ JSON over HTTP, under `/api`. Every route except health needs `Authorization: Be
 | `GET /investigations/{id}/report` | findings, evidence, timeline, uncertainties, next steps, downgrades, usage | 200 once saved; before that 409 while running |
 | `POST /investigations/{id}/rerun` | investigate the same alert again | 202 |
 | `GET /approvals` | actions waiting for a decision, oldest first | 200 |
+| `GET /overview?range=24h\|7d\|30d\|all` | figures across investigations, by creation time (default `7d`): `total`, `simulated`, `waiting_approval` (every age, as on the approvals page), `failed`, `with_errors`, `by_verdict`, `by_severity`, `median_seconds_to_report`, `agents`, `models` (`cost_usd` null when the price is unknown). Evaluation runs are left out | 200, 422 |
 | `GET /intake` | live alerts from Wazuh: `{"enabled": false}`, or `enabled`, `connected`, `limited`, `received`, `unreadable`, `expired`, `waiting`, `started_hour`, `per_hour`, `started_day`, `per_day` | 200 |
 | `POST /approvals/{id}/decision` | `{"decision": "approve" or "reject", "note"}` | 200 `{investigation_id, remaining}`, 404, 409 |
 

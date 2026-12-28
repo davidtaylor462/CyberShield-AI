@@ -38,13 +38,16 @@ Open http://127.0.0.1:8080 and enter `API_TOKEN` from the generated `.env`. Run 
 | Run test file | an antivirus alert for the harmless EICAR test file; no actions |
 | Run repeat attack | one quiet login; raised to suspicious only if you have marked a similar real attack |
 | Run lookalike alert | an attack that resembles a harmless case; your marks never lower its verdict |
+| Run admin maintenance | a false positive: many files rewritten inside an approved change |
+| Run mistyped password | a false positive: three wrong passwords, then the usual login |
+| Run vulnerability scan | a false positive: the registered weekly scanner |
 
 For the attacks, decide each proposed action on the investigation page. Nothing runs until
 all are decided. In the log injection scenario the database server ignores isolation on purpose,
 so verification reports it as not verified.
 
 Results are marked **simulated**: the answers are scripted and no model is called. Only the
-seven demo scenarios work in this mode.
+ten demo scenarios work in this mode.
 
 `make down` stops the stack.
 
@@ -64,19 +67,25 @@ make dev-api          # http://127.0.0.1:8000
 make dev-dashboard    # in another terminal: http://localhost:5173
 ```
 
-## Evaluate
+## Evaluate and benchmark
 
-With a key in `.env`, start with `make eval-one` and read the time and cost in its row before
-running all twenty-one. Each agent has a 120 s limit.
+Ten scenarios: five attacks and five harmless cases that look alarming. With a key in `.env`,
+start with `make eval-one` and read the time and cost in its row before running more. Each
+agent has a 120 s limit. Every command that calls a model says how many investigations it is
+about to run and waits for `yes` (`--yes` skips the question).
 
 ```bash
-make eval-fake   # checks the pipeline, free
-make eval-one    # one investigation with the real model, costs money
-make eval        # three runs per scenario (twenty-one investigations), costs money
+make eval-fake     # checks the pipeline with scripted answers, free
+make eval-one      # one investigation with the real model
+make benchmark     # three runs per scenario (thirty investigations)
+make benchmark ARGS="--model claude-opus-5-6 --model claude-sonnet-5-6"   # compare two
 ```
 
-Each writes a table of verdict, severity, pass or fail, time, tokens and cost to
-`evaluation/results/`.
+Results report **missed attacks** and **false alarms** separately, as counts, with failed runs
+apart from both, plus time, tokens, cost and the scenarios whose verdict changed between runs.
+They go to `evaluation/results/` as a table and as JSON. `ARGS=--publish` also writes
+`docs/benchmarks.md`. Scripted runs check the plumbing only and cannot be published: no
+real-model numbers have been measured for this repository yet.
 
 ## Incident memory
 
@@ -97,6 +106,34 @@ inside the app; no text leaves your machine for it. The Docker image includes it
 the API downloads it from Hugging Face when it first starts, which can take several minutes.
 Until then, investigations carry on and match on shared facts only, and an incident marked in that
 time is not matched by wording until you mark it again. All login alerts read much alike to it, so shared facts do most of the work.
+
+## See what happened
+
+- **Attack graph** (on each investigation): source addresses, accounts and hosts. A line is drawn
+  only where one piece of evidence names both ends, and each line lists that evidence.
+- **Overview** (`#/overview`): verdicts, assessed risk, what is waiting for approval, time to
+  report, and each agent's model requests, errors, time and cost. Evaluation runs are left out.
+- **Traces**: every graph step, model request and tool call, over OpenTelemetry.
+
+```bash
+LLM_MODE=fake DEMO_MODE=true make up-traces   # viewer at http://127.0.0.1:6006
+```
+
+`make up-traces` adds [Arize Phoenix](https://github.com/Arize-ai/phoenix) (source-available,
+Elastic License 2.0; about 500 MB of memory). It records prompts, log text and tool results,
+because they stay on this machine. It has no login, so anything on this machine can read them
+while it runs; stop it with `make down` when you are done.
+
+To send traces to Langfuse Cloud instead, set these in `.env` and run `make up` (**not tested**:
+it needs an account):
+
+```bash
+TRACE_ENDPOINT=https://cloud.langfuse.com/api/public/otel/v1/traces
+TRACE_HEADERS=Authorization=...   # as Langfuse's OpenTelemetry guide gives it
+```
+
+There, traces hold only names, counts, times, models and error types. `TRACE_CONTENT=true` adds
+the text; redaction removes credentials, not usernames or addresses.
 
 ## Real reputation sources (optional)
 

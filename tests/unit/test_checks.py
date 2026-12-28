@@ -1,7 +1,8 @@
 import pytest
 
-from evaluation.evaluators.checks import check, cost_usd
+from evaluation.evaluators.checks import check
 from evaluation.scenarios import Expectation
+from intelligence.pricing import cost_usd
 from intelligence.report import Report
 
 EXPECT = Expectation(verdicts={"malicious", "suspicious"}, min_severity="high")

@@ -17,9 +17,11 @@ from apps.api.limits import DECISIONS_PER_MINUTE, BodyLimit, RateLimiter
 from apps.api.redaction import install_redaction
 from apps.api.routes import alerts, approvals, health, investigations, marks, scenarios
 from apps.api.routes import intake as intake_routes
+from apps.api.routes import overview as overview_routes
 from apps.api.settings import Settings
 from database.session import make_engine
 from intelligence.memory import embed
+from observability import tracing
 from orchestration.checkpoints import checkpointer
 from orchestration.graph import Deps, build_graph
 from orchestration.intake import Intake
@@ -55,6 +57,13 @@ def create_app(
             source = KafkaSource(settings.kafka_bootstrap, settings.intake_topic)
         app.state.message_source = source
         app.state.intake = Intake(engine, settings.intake_limits()) if source else None
+        stop_tracing = None
+        if settings.trace_endpoint:
+            stop_tracing = tracing.configure(
+                endpoint=settings.trace_endpoint,
+                headers=settings.trace_headers.get_secret_value(),
+                content=settings.trace_content,
+            )
 
         try:
             async with (
@@ -94,6 +103,8 @@ def create_app(
                         await source.stop()
                     await app.state.runner.stop()
         finally:
+            if stop_tracing:
+                await asyncio.to_thread(stop_tracing)  # sends what is left, briefly
             await engine.dispose()
 
     app = FastAPI(title="CyberShield AI", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -110,6 +121,7 @@ def create_app(
     protected.include_router(approvals.router)
     protected.include_router(marks.router)
     protected.include_router(intake_routes.router)
+    protected.include_router(overview_routes.router)
     if settings.demo_mode:
         protected.include_router(scenarios.router)
     app.include_router(health.router, prefix="/api")

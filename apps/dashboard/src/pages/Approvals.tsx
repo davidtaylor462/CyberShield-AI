@@ -16,10 +16,7 @@ export function Approvals() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <a className="link text-sm" href="#/">
-        All investigations
-      </a>
-      <h1 className="mt-4 text-2xl font-semibold">Approvals</h1>
+      <h1 className="text-2xl font-semibold">Approvals</h1>
       {problem && (
         <p role="alert" className="mt-4 text-critical">
           {problem}

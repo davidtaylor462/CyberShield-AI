@@ -132,7 +132,14 @@ export function InvestigationDetail({ id }: { id: string }) {
               onSaved={() => setDecisions((count) => count + 1)}
             />
           )}
-          {report && <ReportView report={report} picked={picked} onPick={setPicked} />}
+          {report && (
+            <ReportView
+              report={report}
+              actions={detail.actions}
+              picked={picked}
+              onPick={setPicked}
+            />
+          )}
         </>
       )}
     </main>

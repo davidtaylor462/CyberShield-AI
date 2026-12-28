@@ -16,6 +16,7 @@ from agents.common.client import (
 )
 from intelligence.evidence import evidence_id
 from intelligence.response.candidates import candidate_id
+from observability import tracing
 
 MODEL = "simulated"
 REFERENCE = re.compile(r"^@(alert|log_event|reputation|asset|action):(.+)$")
@@ -118,15 +119,23 @@ class FakeModelClient:
             raise entry
         return entry
 
-    def _result[T: BaseModel](self, agent: str, value: Any, output: type[T]) -> ModelResult[T]:
+    def _result[T: BaseModel](
+        self, agent: str, payload: dict[str, Any], value: Any, output: type[T]
+    ) -> ModelResult[T]:
         call = CallRecord(agent=agent, model=MODEL, stop_reason="end_turn")
-        return ModelResult(output.model_validate(_resolve(value)), [call])
+        # The same span as a real request, so simulated runs can be looked at too.
+        asked = {"agent": agent, "llm.model_name": MODEL, "llm.stop_reason": "end_turn"}
+        with tracing.span("model", "LLM", asked) as traced:
+            traced.content("input.value", payload)
+            answer = output.model_validate(_resolve(value))
+            traced.content("output.value", answer.model_dump(mode="json"))
+        return ModelResult(answer, [call])
 
     async def structured[T: BaseModel](
         self, *, agent: str, system: str, payload: dict[str, Any], output: type[T]
     ) -> ModelResult[T]:
         entry = self._entry(agent, system, payload)
-        return self._result(agent, entry, output)
+        return self._result(agent, payload, entry, output)
 
     async def tool_loop[T: BaseModel](
         self,
@@ -144,4 +153,4 @@ class FakeModelClient:
             for call in entry.get("calls", [])[:max_calls]:
                 self.tool_results.append(await call_tool(call["tool"], call["args"]))
             entry = entry["output"]
-        return self._result(agent, entry, output)
+        return self._result(agent, payload, entry, output)

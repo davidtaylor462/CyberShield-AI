@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getToken, setToken } from './api'
+import { Nav } from './components/Nav'
 import { Approvals } from './pages/Approvals'
 import { InvestigationDetail } from './pages/InvestigationDetail'
 import { InvestigationList } from './pages/InvestigationList'
+import { Overview } from './pages/Overview'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -52,7 +54,19 @@ export default function App() {
       </main>
     )
 
-  if (hash === '#/approvals') return <Approvals />
   const id = hash.match(/^#\/investigations\/([\w-]+)$/)?.[1]
-  return id ? <InvestigationDetail key={id} id={id} /> : <InvestigationList />
+  return (
+    <>
+      <Nav hash={hash} />
+      {hash === '#/approvals' ? (
+        <Approvals />
+      ) : hash === '#/overview' ? (
+        <Overview />
+      ) : id ? (
+        <InvestigationDetail key={id} id={id} />
+      ) : (
+        <InvestigationList />
+      )}
+    </>
+  )
 }

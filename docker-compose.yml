@@ -50,6 +50,10 @@ services:
       INTAKE_TRIGGER_LEVEL: ${INTAKE_TRIGGER_LEVEL:-}
       INTAKE_PER_HOUR: ${INTAKE_PER_HOUR:-}
       INTAKE_PER_DAY: ${INTAKE_PER_DAY:-}
+      # Traces. Empty TRACE_ENDPOINT means off; `make up-traces` sets it.
+      TRACE_ENDPOINT: ${TRACE_ENDPOINT:-}
+      TRACE_HEADERS: ${TRACE_HEADERS:-}
+      TRACE_CONTENT: ${TRACE_CONTENT:-}
     ports: ["127.0.0.1:8000:8000"]
     mem_limit: 1g
     depends_on:
@@ -121,9 +125,24 @@ services:
       kafka: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
 
+  # Profile "traces": a local viewer for what the agents did.
+  phoenix:
+    profiles: [traces]
+    image: arizephoenix/phoenix:23.3.0
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      # No login: the port is bound to this machine only.
+      PHOENIX_ENABLE_AUTH: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+    ports: ["127.0.0.1:6006:6006"]
+    volumes: ["phoenixdata:/data"]
+    mem_limit: 1g
+
 volumes:
   pgdata:
   wazuh_etc:
   wazuh_logs:
   kafkadata:
   forwarder_state:
+  phoenixdata:

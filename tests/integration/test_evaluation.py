@@ -22,14 +22,12 @@ async def test_attack_run_with_a_failed_agent_fails(clean, urls, agent):
     engine: AsyncEngine = make_engine(urls["app"])
     try:
         async for _ in client_for(app, token=TOKEN):
-            row, passed = await _one(
-                engine, app.state.runner, app.state.memory, "compromised_account", 1
-            )
+            run = await _one(engine, app.state.runner, app.state.memory, "compromised_account", 1)
     finally:
         await engine.dispose()
 
-    assert not passed, row
-    assert f"{agent}: boom" in row
+    assert not run.passed, run
+    assert f"{agent}: boom" in "; ".join(run.failures)
 
 
 async def test_dashboard_marks_do_not_reach_evaluation(clean, urls):
@@ -43,9 +41,7 @@ async def test_dashboard_marks_do_not_reach_evaluation(clean, urls):
             await app.state.runner.wait_idle()
             url = f"/api/investigations/{created['investigation_id']}/mark"
             assert (await client.put(url, json={"outcome": "real_attack"})).status_code == 200
-            row, passed = await _one(
-                engine, app.state.runner, app.state.memory, "compromised_account", 2
-            )
+            run = await _one(engine, app.state.runner, app.state.memory, "compromised_account", 2)
             async with AsyncSession(engine) as session:
                 content = await session.scalar(
                     text(
@@ -55,5 +51,5 @@ async def test_dashboard_marks_do_not_reach_evaluation(clean, urls):
                 )
     finally:
         await engine.dispose()
-    assert passed, row
+    assert run.passed, run
     assert content["past_incidents"] == []

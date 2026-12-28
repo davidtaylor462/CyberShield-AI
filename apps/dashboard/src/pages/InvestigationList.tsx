@@ -60,9 +60,6 @@ export function InvestigationList() {
     <main className="mx-auto max-w-5xl px-4 py-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">Investigations</h1>
-        <a className="link" href="#/approvals">
-          Approvals
-        </a>
       </div>
       <IntakeLine />
       {scenarios.length > 0 && (

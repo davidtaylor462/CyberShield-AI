@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     intake_per_day: int = 20
     intake_expire_hours: int = 24
     intake_keep_days: int = 30
+    trace_endpoint: str = ""  # full OTLP/HTTP traces URL; empty: tracing is off
+    trace_headers: SecretStr = SecretStr("")  # name=value,name2=value2
+    trace_content: bool = False  # prompts, evidence, tool results and error messages
     model_cache: str = "~/.cache/cybershield/models"  # the embedding model
     model_offline: bool = False  # never download it
     virustotal_api_key: SecretStr = SecretStr("")
