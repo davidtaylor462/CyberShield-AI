@@ -1,6 +1,6 @@
 # Architecture
 
-## Built (milestones 1 to 4)
+## Built (milestones 1 to 5)
 
 ```mermaid
 flowchart LR
@@ -21,6 +21,21 @@ flowchart LR
     L --> P
     A --> P
 ```
+
+## Live alerts (Compose profile `wazuh`)
+
+```mermaid
+flowchart LR
+    L[watched log file] --> W[Wazuh manager] --> F[alerts.json] --> FW[forwarder] --> K[Kafka] --> IN[intake, inside api]
+    IN --> E[(log_events)]
+    IN --> G[(intake_groups)]
+    G --> S[scheduler: settle, group, limits] --> R[investigation runner]
+```
+
+The forwarder keeps its place in the file and the API commits to Kafka only after the database,
+so an outage delays alerts. Delivery is at least once; stable IDs make repeats harmless. When a
+Wazuh investigation starts, code attaches the events around the alert that share its address,
+user or host (at most 50).
 
 ## Investigation workflow
 

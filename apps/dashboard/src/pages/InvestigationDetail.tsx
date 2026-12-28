@@ -87,6 +87,7 @@ export function InvestigationDetail({ id }: { id: string }) {
                 </span>
               )}
               <span>Status: {words(detail.status)}</span>
+              {detail.alert.source === 'wazuh' && <span>Source: wazuh</span>}
             </p>
             <p className="mt-2 text-sm text-muted">
               {words(detail.alert.rule_name)} for {detail.alert.user ?? 'an unknown user'} on{' '}

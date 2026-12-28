@@ -25,9 +25,16 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | A past incident talks a verdict down | Correlation decides without memory; code can only raise, and only to `suspicious` |
 | Planted text reaches later investigations | Only investigations the owner marked are remembered; sent as untrusted data; it can at worst raise to `suspicious` or add report text, and creates no action |
 | Runaway cost | Call, token and time limits per agent; 2 concurrent investigations |
+| Someone who can write a watched log triggers paid investigations | Hourly and daily limits; one investigation (two if it gets worse) per source address an hour; rule level threshold |
+| A hostile or broken Wazuh message | Strictly read; unreadable ones are counted and skipped without logging their content; all text is untrusted data |
 | Unapproved response action | Four fixed actions; code picks targets from suspicious log events; the response server takes only a row ID and refuses unless approved; proposed columns cannot be updated; no shell; no agent may call it |
 | Injection steers the recommendation | The model cannot add, change or hide an action; the analyst sees evidence and facts for every one |
 
 ## Residual risk
 
 A model can still be misled by convincing false telemetry, or by injected text that changes its judgement without breaking any rule. Verdicts and recommendations are advice to an analyst. A planted log line could get a benign event marked suspicious and so put a wrong target on offer; hunting widens this to accounts that share an address or host with the attacker. A reputation service learns which public indicators are being investigated. There is one shared API token, so the audit log cannot name who approved. The system is for synthetic data in an isolated environment, not for production use.
+
+With the `wazuh` profile, live log text is sent to the Claude API, so use lab data only. Whoever
+can write a watched log can also shape the targets of proposed actions, which still need approval,
+and can use up the daily limit so that a real attack waits. Kafka listens only inside the Compose
+network and has no authentication.

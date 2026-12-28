@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -632,3 +632,155 @@ async def has_embeddings(
         {"id": investigation_id, "simulated": simulated},
     )
     return bool(result.scalar_one())
+
+
+async def count(session: AsyncSession, name: str, by: int = 1) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO intake_counters (name, value) VALUES (:name, :by) ON CONFLICT (name) "
+            "DO UPDATE SET value = intake_counters.value + :by"
+        ),
+        {"name": name, "by": by},
+    )
+
+
+async def event_known(session: AsyncSession, event_id: str) -> bool:
+    result = await session.execute(
+        text("SELECT 1 FROM log_events WHERE id = :id"), {"id": event_id}
+    )
+    return result.first() is not None
+
+
+async def alert_known(session: AsyncSession, source: str, external_id: str) -> bool:
+    result = await session.execute(
+        text("SELECT 1 FROM alerts WHERE source = :source AND external_id = :external_id"),
+        {"source": source, "external_id": external_id},
+    )
+    return result.first() is not None
+
+
+async def newest_group(session: AsyncSession, key: str) -> dict[str, Any] | None:
+    result = await session.execute(
+        text(
+            "SELECT id, level, status, started_at, escalation FROM intake_groups "
+            "WHERE key = :key ORDER BY first_seen DESC, escalation DESC LIMIT 1"
+        ),
+        {"key": key},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else None
+
+
+async def add_group(
+    session: AsyncSession, key: str, level: int, alert: Alert, now: datetime, escalation: bool
+) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO intake_groups (id, key, level, alert, first_seen, escalation) "
+            "VALUES (:id, :key, :level, CAST(:alert AS jsonb), :now, :escalation)"
+        ),
+        {
+            "id": uuid.uuid4(),
+            "key": key,
+            "level": level,
+            "alert": alert.model_dump_json(),
+            "now": now,
+            "escalation": escalation,
+        },
+    )
+
+
+async def replace_alert(
+    session: AsyncSession, group_id: uuid.UUID, level: int, alert: Alert
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE intake_groups SET level = :level, alert = CAST(:alert AS jsonb) WHERE id = :id"
+        ),
+        {"id": group_id, "level": level, "alert": alert.model_dump_json()},
+    )
+
+
+async def expire_groups(session: AsyncSession, before: datetime) -> int:
+    result = await session.execute(
+        text(
+            "UPDATE intake_groups SET status = 'expired' "
+            "WHERE status = 'waiting' AND first_seen <= :before RETURNING id"
+        ),
+        {"before": before},
+    )
+    return len(result.all())
+
+
+async def started_since(session: AsyncSession, since: datetime) -> int:
+    result = await session.execute(
+        text("SELECT count(*) FROM intake_groups WHERE started_at > :since"), {"since": since}
+    )
+    return int(result.scalar_one())
+
+
+async def due_groups(
+    session: AsyncSession, settled_before: datetime, limit: int
+) -> list[dict[str, Any]]:
+    result = await session.execute(
+        text(
+            "SELECT id, alert FROM intake_groups WHERE status = 'waiting' "
+            "AND first_seen <= :before ORDER BY level DESC, first_seen LIMIT :limit"
+        ),
+        {"before": settled_before, "limit": limit},
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def mark_started(
+    session: AsyncSession, group_id: uuid.UUID, investigation_id: uuid.UUID, now: datetime
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE intake_groups SET status = 'started', started_at = :now, "
+            "investigation_id = :investigation WHERE id = :id"
+        ),
+        {"id": group_id, "investigation": investigation_id, "now": now},
+    )
+
+
+async def intake_counts(session: AsyncSession) -> dict[str, int]:
+    result = await session.execute(text("SELECT name, value FROM intake_counters"))
+    counts = {name: int(value) for name, value in result.all()}
+    waiting = await session.execute(
+        text("SELECT count(*) FROM intake_groups WHERE status = 'waiting'")
+    )
+    return counts | {"waiting": int(waiting.scalar_one())}
+
+
+async def prune_wazuh_events(session: AsyncSession, before: datetime) -> int:
+    result = await session.execute(
+        text("DELETE FROM log_events WHERE id LIKE 'wz-%' AND occurred_at < :before RETURNING id"),
+        {"before": before},
+    )
+    return len(result.all())
+
+
+async def related_events(
+    session: AsyncSession, alert: Alert, *, span: timedelta = timedelta(hours=1), limit: int = 50
+) -> list[LogEvent]:
+    """Wazuh events near the alert that share its address, user or host."""
+    result = await session.execute(
+        text(
+            "SELECT id, occurred_at, category, user_name, host, source_ip, message, data "
+            "FROM log_events WHERE id LIKE 'wz-%' AND occurred_at BETWEEN :start AND :end "
+            "AND (source_ip = :ip OR user_name = :user OR host = :host) "
+            "ORDER BY (data->>'level')::int DESC, "
+            "abs(extract(epoch FROM occurred_at - CAST(:at AS timestamptz))), id LIMIT :limit"
+        ),
+        {
+            "start": alert.occurred_at - span,
+            "end": alert.occurred_at + span,
+            "at": alert.occurred_at,
+            "ip": str(alert.source_ip) if alert.source_ip else None,
+            "user": alert.user,
+            "host": alert.host,
+            "limit": limit,
+        },
+    )
+    return [LogEvent.model_validate({**row, "user": row["user_name"]}) for row in result.mappings()]

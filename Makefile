@@ -1,4 +1,4 @@
-.PHONY: env up down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
+.PHONY: env up up-wazuh wazuh-attack down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
 
 env:
 	python3 scripts/make_env.py
@@ -6,8 +6,17 @@ env:
 up: env
 	docker compose up --build -d
 
+# Adds Wazuh and Kafka. With LLM_MODE=real, serious alerts are then investigated
+# (and paid for) without anyone asking, up to INTAKE_PER_HOUR and INTAKE_PER_DAY.
+up-wazuh: env
+	KAFKA_BOOTSTRAP=kafka:9092 docker compose --profile wazuh up --build -d
+
+# Ten failed SSH logins and one success, in the file the Wazuh manager watches.
+wazuh-attack:
+	docker compose --profile wazuh exec -T wazuh sh -s < scripts/wazuh_attack.sh
+
 down:
-	docker compose down
+	docker compose --profile wazuh down
 
 migrate:
 	set -a && . ./.env && set +a && uv run python -m database.migrate

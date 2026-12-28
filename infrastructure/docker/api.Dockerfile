@@ -8,7 +8,7 @@ ENV MODEL_CACHE=/app/.models
 RUN /app/.venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/app/.models')" && chmod -R a+rX /app/.models
 ENV MODEL_OFFLINE=true
 COPY . .
-RUN useradd --no-create-home appuser
+RUN useradd --no-create-home appuser && mkdir /state && chown appuser /state
 USER appuser
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 CMD ["uvicorn", "--factory", "apps.api.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

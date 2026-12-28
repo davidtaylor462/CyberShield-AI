@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from agents.common.client import CallRecord
 from database import repository
-from intelligence.evidence import from_alert
+from intelligence.evidence import from_alert, from_log_event
+from intelligence.intake.mapping import SOURCE
 from intelligence.redact import redact
 from intelligence.report import Usage, build_report
 from orchestration.state import InvestigationState
@@ -95,12 +96,15 @@ class Runner:
         """Run or continue the graph. Return (status, error), or None if it is waiting."""
         async with AsyncSession(self._engine) as session, session.begin():
             alert = await repository.start_investigation(session, investigation_id)
+            related = []
+            if alert.source == SOURCE:  # code attaches them; the model might not search well
+                related = await repository.related_events(session, alert)
         config: RunnableConfig = {"configurable": {"thread_id": str(investigation_id)}}
         initial: InvestigationState = {
             "investigation_id": str(investigation_id),
             "alert": alert,
             "triage": None,
-            "evidence": [from_alert(alert)],
+            "evidence": [from_alert(alert), *map(from_log_event, related)],
             "log_analysis": None,
             "threat_intel": None,
             "hunt": None,

@@ -13,7 +13,16 @@ from apps.api.routes.approvals import public_action
 from database import repository
 
 router = APIRouter()
-ALERT_FIELDS = ("rule_name", "severity", "user", "host", "source_ip", "occurred_at", "description")
+ALERT_FIELDS = (
+    "source",
+    "rule_name",
+    "severity",
+    "user",
+    "host",
+    "source_ip",
+    "occurred_at",
+    "description",
+)
 
 
 def _public(row: dict[str, Any]) -> dict[str, Any]:

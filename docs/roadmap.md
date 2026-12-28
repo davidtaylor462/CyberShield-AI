@@ -46,10 +46,16 @@ Status on 2026-12-26: built and passing with scripted answers. **Not evaluated o
 Design: [milestone 4](superpowers/specs/2026-12-25-milestone-4-design.md). The original brief's
 security knowledge retrieval is left out: the technique list is small enough to give in full.
 
+## Milestone 5: live alerts from Wazuh
+
+Status on 2026-12-26: built, and walked through on this machine with scripted answers. **Not
+evaluated on a real model.** Design:
+[milestone 5](superpowers/specs/2026-12-26-milestone-5-design.md). Redis and the Wazuh indexer and
+dashboard are left out: nothing needed them, and they do not fit in 8 GB.
+
 ## Later
 
 | Milestone | Adds |
 |---|---|
-| 5 | Wazuh, Redis, Kafka, as Compose profiles so they need not all run at once |
 | 6 | Full dashboard with attack graph, OpenTelemetry and Langfuse, evaluation benchmarks |
 | 7 | Kubernetes, deployment pipeline, final documentation |

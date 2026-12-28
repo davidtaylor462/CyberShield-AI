@@ -45,6 +45,11 @@ services:
       ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
       OTX_API_KEY: ${OTX_API_KEY:-}
       INTERNAL_DOMAINS: ${INTERNAL_DOMAINS:-}
+      # Live alerts from Wazuh. Empty KAFKA_BOOTSTRAP means off; `make up-wazuh` sets it.
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-}
+      INTAKE_TRIGGER_LEVEL: ${INTAKE_TRIGGER_LEVEL:-}
+      INTAKE_PER_HOUR: ${INTAKE_PER_HOUR:-}
+      INTAKE_PER_DAY: ${INTAKE_PER_DAY:-}
     ports: ["127.0.0.1:8000:8000"]
     mem_limit: 1g
     depends_on:
@@ -58,5 +63,67 @@ services:
     mem_limit: 128m
     depends_on: [api]
 
+  # Profile "wazuh": live alerts. Wazuh writes them, the forwarder sends them to Kafka.
+  wazuh:
+    profiles: [wazuh]
+    image: wazuh/wazuh-manager:4.14.12
+    hostname: wazuh-manager
+    volumes:
+      - ./infrastructure/wazuh/ossec.conf:/wazuh-config-mount/etc/ossec.conf:ro
+      - ./infrastructure/wazuh/lab-log.sh:/etc/cont-init.d/1-lab-log:ro
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+    mem_limit: 1g
+
+  kafka:
+    profiles: [wazuh]
+    image: apache/kafka:4.4.0
+    environment:
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes: ["kafkadata:/var/lib/kafka/data"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  forwarder:
+    profiles: [wazuh]
+    image: cybershield-api
+    pull_policy: never
+    command: ["python", "-m", "forwarder"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      ALERTS_FILE: /wazuh-logs/alerts/alerts.json
+      STATE_FILE: /state/position
+    group_add: ["999"]  # the wazuh group, which may read the alerts
+    volumes:
+      - wazuh_logs:/wazuh-logs:ro
+      - forwarder_state:/state
+    mem_limit: 128m
+    depends_on:
+      kafka: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
 volumes:
   pgdata:
+  wazuh_etc:
+  wazuh_logs:
+  kafkadata:
+  forwarder_state:

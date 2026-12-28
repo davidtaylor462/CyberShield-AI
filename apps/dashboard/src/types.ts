@@ -45,6 +45,7 @@ export interface Investigation {
   finished_at: string | null
   simulated: boolean
   alert: {
+    source?: string
     rule_name: string
     severity: Severity
     user: string | null
@@ -176,3 +177,19 @@ export interface Report {
   past_incidents?: PastIncident[]
   reputation_sources?: string[]
 }
+
+export type IntakeStatus =
+  | { enabled: false }
+  | {
+      enabled: true
+      connected: boolean
+      limited: boolean
+      received: number
+      unreadable: number
+      expired: number
+      waiting: number
+      started_hour: number
+      per_hour: number
+      started_day: number
+      per_day: number
+    }

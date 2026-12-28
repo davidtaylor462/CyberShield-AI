@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
+import { IntakeLine } from '../components/IntakeLine'
 import { time, words } from '../components/text'
 import { Tone } from '../components/Tone'
 import type { Investigation } from '../types'
@@ -63,6 +64,7 @@ export function InvestigationList() {
           Approvals
         </a>
       </div>
+      <IntakeLine />
       {scenarios.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           {scenarios.map((name) => (
@@ -101,6 +103,9 @@ export function InvestigationList() {
                     <a className="link" href={`#/investigations/${item.id}`}>
                       {words(item.alert.rule_name)}
                     </a>
+                    {item.alert.source === 'wazuh' && (
+                      <span className="ml-2 text-xs text-muted">wazuh</span>
+                    )}
                     {item.simulated && <span className="ml-2 text-xs text-muted">simulated</span>}
                   </td>
                   <td className="pr-4">

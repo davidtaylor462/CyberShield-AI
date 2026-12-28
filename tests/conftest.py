@@ -17,7 +17,8 @@ TEST_DB = "cybershield_test"
 TOKEN = "test-token"
 TABLES = (
     "environment_state, response_actions, reports, agent_runs, findings, evidence, "
-    "investigations, alerts, audit_log, log_events, assets, incident_memory"
+    "investigations, alerts, audit_log, log_events, assets, incident_memory, "
+    "intake_groups, intake_counters"
 )
 
 

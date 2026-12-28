@@ -7,7 +7,7 @@ verdict rules and scores the risk. The result is a report in which every observe
 points at stored evidence. For an attack it then proposes containment actions, runs only the
 ones an analyst approves, in a simulation, and checks that they took effect.
 
-**State:** milestone 4. The pipeline and dashboard work and are tested with scripted answers.
+**State:** milestone 5. The pipeline and dashboard work and are tested with scripted answers.
 The agents have **not yet been evaluated against a real model**, so nothing here says how well
 they reason. See the [roadmap](docs/roadmap.md).
 
@@ -128,6 +128,32 @@ something.
 **The calls have only been tested against fake responses.** Run that scenario with your key to
 confirm a source works; an answer in an unexpected shape shows as an uncertainty, never as a
 clean result. The OTX pulse count field in particular is unconfirmed.
+
+## Live alerts from Wazuh (optional)
+
+```bash
+LLM_MODE=fake make up-wazuh   # adds Wazuh, Kafka and a forwarder
+make wazuh-attack             # ten failed SSH logins, then a success
+```
+
+About a minute after the attack, investigations marked **wazuh** appear: the Wazuh manager raised
+alerts, the forwarder sent them to Kafka, and the API stored every one as evidence and started
+investigations for those of level 10 or higher. In simulated mode they end `inconclusive`: the
+answers are scripted, so this shows the path, not the analysis.
+
+**With `LLM_MODE=real` this spends money without being asked**, up to 6 investigations an hour and
+20 a day (`INTAKE_PER_HOUR`, `INTAKE_PER_DAY`, `INTAKE_TRIGGER_LEVEL`). The cost of one is still
+unmeasured. Alerts of one source address share an investigation for an hour; one more starts if
+something more serious arrives. Alerts over the limit wait, and are dropped and counted after a day.
+
+The manager watches one file inside its own container. There are no agents on other machines, no
+Wazuh dashboard, and only Linux syslog-style fields are mapped. Use lab data only: log text is
+sent to the Claude API. The Wazuh image is about 2.9 GB.
+
+Memory in use after an attack, measured on one Mac: Wazuh 356 MB, Kafka 353 MB, API 321 MB,
+PostgreSQL 81 MB, forwarder 18 MB, dashboard 10 MB.
+
+`make up` leaves the Wazuh containers as they are; `make down` stops everything.
 
 ## Submit your own alert
 

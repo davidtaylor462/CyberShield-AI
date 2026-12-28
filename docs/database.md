@@ -35,3 +35,8 @@ Milestone 4 adds `incident_memory`, one row per investigation the owner has mark
 `note`, `facts text[]` (users, hosts, addresses, domains, hashes, techniques), `content jsonb`, a
 `vector(384)` embedding (pgvector; null if the model could not run), `simulated`, and `scope`
 (`live`, or an evaluation run's own). Only the `app` role can read it.
+
+Milestone 5 adds `intake_groups` (alerts waiting to be investigated, or already started: `key`,
+`level`, `alert jsonb`, `first_seen`, `status`, `escalation`, `started_at`, `investigation_id`) and
+`intake_counters` (`received`, `unreadable`, `expired`). Only the `app` role can read them. Wazuh
+events are `log_events` rows whose id starts `wz-`; they are deleted after 30 days.

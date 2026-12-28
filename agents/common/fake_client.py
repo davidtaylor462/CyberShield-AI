@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
@@ -27,6 +28,44 @@ NO_COMPARISON = {
     "raise_to_suspicious": False,
     "evidence_ids": [],
 }
+
+
+NO_JUDGEMENT = "Simulated run: no judgement was made."
+NOTHING = {"findings": [], "uncertainties": [NO_JUDGEMENT], "next_steps": []}
+
+
+def live_script(alert: dict[str, Any]) -> Script:
+    """For alerts from Wazuh: really search the logs, and conclude nothing."""
+    at = datetime.fromisoformat(alert["occurred_at"])
+    args = {
+        "start": (at - timedelta(hours=1)).isoformat(),
+        "end": (at + timedelta(hours=1)).isoformat(),
+    }
+    for field in ("source_ip", "user", "host"):
+        if alert.get(field):
+            args[field] = alert[field]
+            break
+    unrated = {"level": "low", "evidence_ids": []}
+    return {
+        "triage": NOTHING
+        | {"category": "live_alert", "initial_severity": alert["severity"], "questions": []},
+        "log_analysis": {
+            "calls": [{"tool": "search_events", "args": args}],
+            "output": NOTHING | {"suspicious_event_ids": []},
+        },
+        "threat_intelligence": NOTHING | {"assessments": []},
+        "correlation": NOTHING
+        | {
+            "verdict": "inconclusive",
+            "confidence": "low",
+            "timeline_event_ids": [],
+            "summary": NO_JUDGEMENT,
+            "affected_users": [],
+            "affected_hosts": [],
+        },
+        "risk": NOTHING
+        | {"privilege": unrated, "data_sensitivity": unrated, "business_impact": NO_JUDGEMENT},
+    }
 
 
 def _resolve(value: Any) -> Any:
@@ -57,7 +96,10 @@ class FakeModelClient:
         by_user = {s.alert.user: s.fake_script for s in map(scenarios.load, scenarios.NAMES)}
 
         def pick(payload: dict[str, Any]) -> Script:
-            user = payload.get("alert", {}).get("user")
+            alert = payload.get("alert", {})
+            if alert.get("source") == "wazuh":
+                return live_script(alert)
+            user = alert.get("user")
             if user not in by_user:
                 raise AgentFailure("simulated mode has no script for this alert", [])
             return by_user[user]

@@ -11,6 +11,7 @@ JSON over HTTP, under `/api`. Every route except health needs `Authorization: Be
 | `GET /investigations/{id}/report` | findings, evidence, timeline, uncertainties, next steps, downgrades, usage | 200 once saved; before that 409 while running |
 | `POST /investigations/{id}/rerun` | investigate the same alert again | 202 |
 | `GET /approvals` | actions waiting for a decision, oldest first | 200 |
+| `GET /intake` | live alerts from Wazuh: `{"enabled": false}`, or `enabled`, `connected`, `limited`, `received`, `unreadable`, `expired`, `waiting`, `started_hour`, `per_hour`, `started_day`, `per_day` | 200 |
 | `POST /approvals/{id}/decision` | `{"decision": "approve" or "reject", "note"}` | 200 `{investigation_id, remaining}`, 404, 409 |
 
 - A repeated `(source, external_id)` returns 200 with the existing investigation.
@@ -39,3 +40,6 @@ The owner's verdict on an investigation, which later investigations can recall.
 | `DELETE /api/investigations/{id}/mark` | | 200, also when there was no mark; 404 unknown |
 
 `GET /api/investigations/{id}` returns `mark` (`outcome`, `note`, `marked_at`, or null) and `markable`.
+
+Each investigation's `alert` carries `source`; Wazuh alerts have `wazuh`. They arrive through
+Kafka, not through `POST /alerts`, so the POST rate limit does not apply to them.

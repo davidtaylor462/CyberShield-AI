@@ -57,6 +57,7 @@ def _grant(migration_url: str, app_url: str, tools_url: str, responder_url: str)
             f"GRANT SELECT, INSERT, UPDATE, DELETE ON {CHECKPOINT_TABLES} TO {{app}}",
             "GRANT SELECT ON checkpoint_migrations TO {app}",
             "GRANT SELECT, INSERT, UPDATE, DELETE ON incident_memory TO {app}",
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON intake_groups, intake_counters TO {app}",
             "GRANT SELECT, INSERT ON audit_log TO {app}",
             "GRANT SELECT ON log_events, assets TO {tools}",
             # What was proposed is fixed; only decisions and outcomes are written later.

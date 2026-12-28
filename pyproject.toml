@@ -5,6 +5,7 @@ description = "Multi-agent security alert investigation"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "aiokafka>=0.15,<0.16",
     "alembic>=1.20.1",
     "anthropic>=2.25.0",
     "fastapi>=0.168.4",
@@ -49,7 +50,7 @@ plugins = ["pydantic.mypy"]
 check_untyped_defs = true
 disallow_untyped_defs = true
 explicit_package_bases = true
-files = ["database", "apps/api", "contracts", "intelligence", "evaluation", "agents", "mcp_servers", "orchestration"]
+files = ["database", "apps/api", "contracts", "intelligence", "evaluation", "agents", "mcp_servers", "orchestration", "forwarder"]
 
 [dependency-groups]
 dev = [
@@ -59,3 +60,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
 ]
+
+[[tool.mypy.overrides]]
+module = "aiokafka.*"
+ignore_missing_imports = true
