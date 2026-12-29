@@ -29,6 +29,8 @@ Alert fields, log lines, file and host names, threat-intel responses, and anythi
 | Runaway cost | Call, token and time limits per agent; 2 concurrent investigations |
 | Someone who can write a watched log triggers paid investigations | Hourly and daily limits; one investigation (two if it gets worse) per source address an hour; rule level threshold |
 | A hostile or broken Wazuh message | Strictly read; unreadable ones are counted and skipped without logging their content; all text is untrusted data |
+| A compromised container spreads inside the cluster | Non-root, read-only filesystem, no capabilities or service account token; network rules; only postgres and the migration hold the owner password |
+| Pipeline or a dependency action publishes a bad image | Actions pinned to commits; only the publish job may write packages and it runs no repository code; it publishes the images that passed |
 | Unapproved response action | Four fixed actions; code picks targets from suspicious log events; the response server takes only a row ID and refuses unless approved; proposed columns cannot be updated; no shell; no agent may call it |
 | Injection steers the recommendation | The model cannot add, change or hide an action; the analyst sees evidence and facts for every one |
 
@@ -40,3 +42,8 @@ With the `wazuh` profile, live log text is sent to the Claude API, so use lab da
 can write a watched log can also shape the targets of proposed actions, which still need approval,
 and can use up the daily limit so that a real attack waits. Kafka listens only inside the Compose
 network and has no authentication.
+
+On Kubernetes, secrets are stored unencrypted in the cluster, traffic inside it is unencrypted,
+the API's outgoing traffic is not restricted, and `port-forward` goes around the network rules.
+Published images are neither scanned nor signed; code in a dependency or base image would be
+published with them.

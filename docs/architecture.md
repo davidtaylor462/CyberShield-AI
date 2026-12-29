@@ -1,6 +1,6 @@
 # Architecture
 
-## Built (milestones 1 to 6)
+## The system
 
 ```mermaid
 flowchart LR
@@ -65,18 +65,6 @@ flowchart TD
 
 Triage never ends an investigation early in milestone 1. A wrong early dismissal is the costliest mistake, and the false-positive scenario needs the full path.
 
-## Target (later milestones)
-
-```mermaid
-flowchart TD
-    W[Wazuh and other sources] --> K[Kafka] --> API[FastAPI] --> G[LangGraph supervisor]
-    G --> TR[Triage] --> INV[Parallel investigation:<br/>threat intel, logs, hunting]
-    INV --> CO[Correlation and MITRE mapping] --> RS[Risk] --> RP[Response planning]
-    RP --> H{Human approval}
-    H -- approved --> EX[Typed playbook executor] --> VE[Verification] --> REP[Report]
-    H -- rejected --> ALT[Alternative recommendation] --> REP
-```
-
 ## Boundaries
 
 | Unit | Does | Depends on |
@@ -92,19 +80,31 @@ Agents never import each other. They communicate only through the state.
 ## Runtime
 
 - Docker Compose: `postgres` (the `pgvector` image, so memory needs no swap later), `api`, `dashboard`. MCP servers run as stdio child processes of `api`, started for each tool call so a hung or crashed one cannot affect later calls.
-- An investigation runs as an asyncio task. LangGraph checkpoints in PostgreSQL let the API resume unfinished investigations at startup. A queue arrives with Kafka.
+- An investigation runs as an asyncio task. LangGraph checkpoints in PostgreSQL let the API resume unfinished investigations at startup. Live Wazuh alerts are queued through Kafka.
+
+## Deployment
+
+Docker Compose runs everything. The core system also runs on minikube
+([deployment](deployment.md)):
+
+```mermaid
+flowchart LR
+    B[browser] -- port-forward, localhost --> D[dashboard]
+    D --> A[api, one replica] --> P[(postgres + volume)]
+    M[migrate job] --> P
+    A -. real mode .-> C[Claude API and reputation services]
+```
+
+The pipeline builds the images on amd64 and arm64, deploys them to a throwaway cluster, runs a
+smoke test, and on `main` publishes the tested images.
 
 ## Technology
 
-Latest releases seen on 2026-12-24; exact versions are pinned by the lock files at scaffold time, after an install and smoke test.
-
-Python 3.12, `uv`, FastAPI 0.168, Pydantic 2.14, `anthropic` 2.25, LangGraph 1.3, `langgraph-checkpoint-postgres` 3.3, `mcp` 2.4, SQLAlchemy 2.1, Alembic 1.20, psycopg 3.3, pytest 9.2, ruff, mypy. React 19, Vite 8, TypeScript, Tailwind 4, Vitest.
-
-To verify at scaffold: the `mcp` 2.x server and client API, and whether the dashboard toolchain supports TypeScript 7 (otherwise pin the previous major).
+Python 3.12, `uv`, FastAPI, Pydantic, `anthropic`, LangGraph, `mcp`, SQLAlchemy, Alembic,
+PostgreSQL with `pgvector`, OpenTelemetry. React, Vite, TypeScript, Tailwind. Exact versions are
+in `uv.lock` and `apps/dashboard/package-lock.json`.
 
 ## Repository structure
-
-The layout from the master specification. Directories are created when first used.
 
 ```text
 apps/api/            apps/dashboard/
@@ -115,7 +115,10 @@ mcp_servers/         logs, threat_intelligence, assets, response
 contracts/           shared Pydantic types
 database/            migrations and queries
 intelligence/        evidence, correlation, risk_engine, response, report, hunting, attack, sharing
-infrastructure/      docker
+infrastructure/      docker, k8s, wazuh
+scripts/             environment, cluster and smoke test
+observability/       traces
+forwarder/           Wazuh alerts to Kafka
 evaluation/          datasets (the scenarios), evaluators
 tests/               unit, integration, agents, end_to_end
 docs/

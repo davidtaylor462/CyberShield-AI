@@ -1,4 +1,4 @@
-.PHONY: benchmark env up up-traces up-wazuh wazuh-attack down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
+.PHONY: k8s-up k8s-open k8s-smoke k8s-down k8s-delete benchmark env up up-traces up-wazuh wazuh-attack down migrate dev-api dev-dashboard test lint eval eval-one eval-fake
 
 env:
 	python3 scripts/make_env.py
@@ -22,6 +22,22 @@ wazuh-attack:
 
 down:
 	docker compose --profile wazuh --profile traces down
+
+# The core system on a local minikube cluster; simulated unless LLM_MODE=real is given here.
+k8s-up: env
+	python3 scripts/k8s.py up
+
+k8s-open:
+	python3 scripts/k8s.py open
+
+k8s-smoke:
+	python3 scripts/k8s_smoke.py
+
+k8s-down:
+	python3 scripts/k8s.py down
+
+k8s-delete:
+	python3 scripts/k8s.py delete
 
 migrate:
 	set -a && . ./.env && set +a && uv run python -m database.migrate

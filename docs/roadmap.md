@@ -59,8 +59,13 @@ Status on 2026-12-28: built, with scripted answers. Attack graph, overview page,
 Phoenix (Langfuse Cloud by settings, untested), and a benchmark command. **No benchmark has been
 run on a real model.** Design: [milestone 6](superpowers/specs/2026-12-28-milestone-6-design.md).
 
-## Later
+## Milestone 7: deployment and documentation
 
-| Milestone | Adds |
-|---|---|
-| 7 | Kubernetes, deployment pipeline, final documentation |
+Status on 2026-12-28: the Kubernetes deployment and its smoke test pass on this Mac (arm64).
+**The pipeline's cluster and publish jobs have not run yet**: they first run when pushed.
+Design: [milestone 7](superpowers/specs/2026-12-28-milestone-7-design.md).
+
+## Still open
+
+- Real-model evaluation and benchmarks, for every milestone above.
+- Real calls to the reputation services and to Langfuse.
